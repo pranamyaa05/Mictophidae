@@ -53,11 +53,11 @@ void main() {
   float r = dot(p, p);
   if (r >= 1.) discard;
   if (mode < .5) {
-    float a = exp(-5.0 * r) * (1. - r) * .034 * depthFade;
+    float a = exp(-4.6 * r) * (1. - r) * .042 * depthFade;
     gl_FragColor = vec4(tint, a);
   } else {
-    float alpha = exp(-2.8 * r) * (1. - r) * .58 * depthFade;
-    gl_FragColor = vec4(mix(tint, vec3(.94, .98, 1.), .48 * (1. - r)), alpha);
+    float alpha = exp(-2.4 * r) * (1. - r) * .72 * depthFade;
+    gl_FragColor = vec4(mix(tint, vec3(.95, .98, 1.), .52 * (1. - r)), alpha);
   }
 }`;
 
@@ -243,12 +243,14 @@ function fallback(canvas: HTMLCanvasElement) {
 export type TrailPoint = {x: number; y: number; z: number; halo: number};
 
 export function Scene({
-  frame, show, showBoxes, reset, cameraCommand, selectedId, onSelect,
+  frame, show, showBoxes, showHash = false, hashCellSize = 120, reset, cameraCommand, selectedId, onSelect,
   followSelected = false, trails, onCameraChange, externalCamera,
 }: {
   frame: Frame | null;
   show: [boolean, boolean];
   showBoxes: boolean;
+  showHash?: boolean;
+  hashCellSize?: number;
   reset: number;
   cameraCommand?: {id: number; preset: CameraPreset | 'fit'};
   selectedId?: number | null;
@@ -264,7 +266,7 @@ export function Scene({
   const camera = useRef<CameraView>({...cameraPresets.iso});
   const target = useRef<CameraView>({...cameraPresets.iso});
   const raf = useRef(0);
-  const state = useRef({frame, show, showBoxes, selectedId, followSelected, trails});
+  const state = useRef({frame, show, showBoxes, showHash, hashCellSize, selectedId, followSelected, trails});
   const callbacks = useRef({onSelect, onCameraChange});
   const draw = useRef(() => {});
   const [message, setMessage] = useState('');
@@ -298,8 +300,60 @@ export function Scene({
       if (!ctx) return;
       if (over.width !== w || over.height !== h) { over.width = w; over.height = h; }
       ctx.clearRect(0, 0, w, h);
-      const {frame: f, selectedId: sid, trails: tr, show: vis} = state.current;
+      const {frame: f, selectedId: sid, trails: tr, show: vis, showHash: hashOn, hashCellSize: cellW} = state.current;
       if (!f) return;
+      if (hashOn && cellW > 0) {
+        const occupied = new Map<string, [number, number, number, number]>();
+        const pdata = f.particles;
+        for (let i = 0; i < pdata.length; i += 4) {
+          if (!vis[pdata[i + 3]]) continue;
+          const ix = Math.floor(pdata[i] / cellW);
+          const iy = Math.floor(pdata[i + 1] / cellW);
+          const iz = Math.floor(pdata[i + 2] / cellW);
+          const k = ix + ',' + iy + ',' + iz;
+          const prev = occupied.get(k);
+          if (prev) prev[3] += 1;
+          else occupied.set(k, [ix, iy, iz, 1]);
+        }
+        const cellsToDraw = [...occupied.values()].sort((a, b) => b[3] - a[3]).slice(0, 220);
+        ctx.lineWidth = Math.max(0.8, 0.9 * dpr);
+        ctx.strokeStyle = 'rgba(56,189,248,0.18)';
+        ctx.beginPath();
+        for (const [ix, iy, iz] of cellsToDraw) {
+          const x0 = ix * cellW, y0 = iy * cellW, z0 = iz * cellW;
+          const corners = [
+            projectPoint(x0, y0, z0, camera.current, w, h, focus),
+            projectPoint(x0 + cellW, y0, z0, camera.current, w, h, focus),
+            projectPoint(x0 + cellW, y0 + cellW, z0, camera.current, w, h, focus),
+            projectPoint(x0, y0 + cellW, z0, camera.current, w, h, focus),
+          ];
+          ctx.moveTo(corners[0][0], corners[0][1]);
+          for (let c = 1; c < 4; c++) ctx.lineTo(corners[c][0], corners[c][1]);
+          ctx.lineTo(corners[0][0], corners[0][1]);
+        }
+        ctx.stroke();
+        if (sid != null && sid * 4 + 2 < pdata.length) {
+          const hx = Math.floor(pdata[sid * 4] / cellW);
+          const hy = Math.floor(pdata[sid * 4 + 1] / cellW);
+          const hz = Math.floor(pdata[sid * 4 + 2] / cellW);
+          ctx.strokeStyle = 'rgba(209,112,255,0.48)';
+          ctx.lineWidth = 1.2 * dpr;
+          ctx.beginPath();
+          for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+            const x0 = (hx + dx) * cellW, y0 = (hy + dy) * cellW, z0 = hz * cellW;
+            const corners = [
+              projectPoint(x0, y0, z0, camera.current, w, h, focus),
+              projectPoint(x0 + cellW, y0, z0, camera.current, w, h, focus),
+              projectPoint(x0 + cellW, y0 + cellW, z0, camera.current, w, h, focus),
+              projectPoint(x0, y0 + cellW, z0, camera.current, w, h, focus),
+            ];
+            ctx.moveTo(corners[0][0], corners[0][1]);
+            for (let c = 1; c < 4; c++) ctx.lineTo(corners[c][0], corners[c][1]);
+            ctx.lineTo(corners[0][0], corners[0][1]);
+          }
+          ctx.stroke();
+        }
+      }
       if (tr && tr.size > 0) {
         ctx.lineWidth = Math.max(1, 1.3 * dpr);
         tr.forEach((pts, pid) => {
@@ -447,9 +501,9 @@ export function Scene({
   }, []);
 
   useEffect(() => {
-    state.current = {frame, show, showBoxes, selectedId, followSelected, trails};
+    state.current = {frame, show, showBoxes, showHash, hashCellSize, selectedId, followSelected, trails};
     draw.current();
-  }, [frame, show, showBoxes, selectedId, followSelected, trails]);
+  }, [frame, show, showBoxes, showHash, hashCellSize, selectedId, followSelected, trails]);
 
   useEffect(() => {
     target.current = {...cameraPresets.iso};
