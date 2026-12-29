@@ -7,6 +7,7 @@ import {LensingComparison} from './lensing';
 import {Research} from './research';
 import {ComparisonLab} from './comparison';
 import {LearningLab} from './learning';
+import {AlgorithmExplorer} from './algorithms';
 import {defaults, fmt, getFrame, request, type Config, type Frame, type MapData, type ParticleInfo, type Stats} from './model';
 import './style.css';
 
@@ -14,6 +15,7 @@ const nav = [
   ['simulation','Simulation'],
   ['comparison','Comparison Lab'],
   ['learning','Learning Lab'],
+  ['algorithms','Algorithms'],
   ['projection','Public data'],
   ['calculator','Calculator'],
   ['validation','Validation'],
@@ -356,6 +358,10 @@ function App() {
       {tab==='learning'&&<>
         <Heading section="LEARNING LAB" title="Guided experiments & Educator mode" text="Launch real C-engine presets, make predictions, and explore core halo collision physics."/>
         <LearningLab onLaunch={(cfg, key)=>{setDraft(cfg); setPreset(key); setTab('simulation'); void initialize(cfg, key);}}/>
+      </>}
+      {tab==='algorithms'&&<>
+        <Heading section="ALGORITHM EXPLORER" title="Data structures in the C17 engine" text="Inspect Barnes–Hut, spatial hashing, Union-Find, and min-heap scheduling with live counters from your active simulation."/>
+        <AlgorithmExplorer stats={stats} config={active}/>
       </>}
       {tab==='projection'&&<>
         <Heading section="COMPARISON" title="Compare simulation with public data" text="Match your saved C simulation snapshots against a published lensing map."/>
