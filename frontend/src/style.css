@@ -360,4 +360,28 @@ td {font-family:var(--mono)}
 .educator-pill:hover {color:var(--text);border-color:var(--stroke)}
 .educator-pill.active {background:rgba(56,189,248,.16);color:#7dd3fc;border-color:rgba(56,189,248,.38)}
 @media(max-width:900px) {.understand-grid {grid-template-columns:1fr}.understand-tag {display:none}}
+.guided-lesson {margin-bottom:14px;padding:12px 16px;display:grid;gap:8px;border-color:rgba(56,189,248,.26)}
+.guided-row {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.guided-prompt {display:grid;gap:8px;min-width:0}
+.guided-prompt strong {font-size:14px;font-weight:600;color:var(--text)}
+.guided-choices {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.guided-pill {padding:5px 12px;border-radius:999px;border:1px solid var(--stroke);background:rgba(9,15,24,.7);color:var(--muted);font-size:12px;font-weight:550;transition:background .15s,color .15s,border-color .15s}
+.guided-pill:hover {color:var(--text);border-color:var(--accent)}
+.guided-pill.active {background:rgba(56,189,248,.18);color:#7dd3fc;border-color:var(--accent)}
+.guided-play {min-height:30px;padding:5px 14px;margin-left:4px}
+.guided-watch {display:grid;justify-items:end;gap:2px;white-space:nowrap}
+.guided-watch > span {font-size:11px;color:var(--muter)}
+.guided-watch > strong {font:600 20px var(--mono);color:var(--accent);font-variant-numeric:tabular-nums}
+.closest-badge {font:11px var(--mono);color:#ffd866}
+.guided-outcome {font-size:13px;line-height:1.5;color:var(--text);padding-top:6px;border-top:1px solid var(--edge)}
+.guided-hint {font-size:12.5px}
+.algo-demo-box {display:grid;gap:8px;padding:12px;border-radius:10px;border:1px solid var(--edge);background:rgba(7,12,20,.55)}
+.algo-demo-head {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.algo-step-text {font-size:12.5px;color:var(--muted);line-height:1.45}
+.algo-info {display:grid;gap:10px;align-content:start}
+.algo-oneliner {font-size:13.5px;line-height:1.45;color:var(--text)}
+.algo-meta {display:grid;gap:4px;font-size:12px}
+.algo-meta div {display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--edge);padding-bottom:4px}
+.algo-meta dt {color:var(--muter)}
+.algo-meta dd {font:11.5px var(--mono);color:#7dd3fc;text-align:right;overflow-wrap:anywhere}
 @media(max-width:860px) {.compare-grid {grid-template-columns:1fr}}

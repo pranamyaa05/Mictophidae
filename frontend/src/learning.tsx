@@ -1,5 +1,62 @@
 import {useState} from 'react';
-import type {Config, Stats} from './model';
+import {fmt, type Config, type Stats} from './model';
+
+export type ClosestApproach = {time: number; separation: number; passed: boolean};
+
+export function findClosestApproach(history: Stats[]): ClosestApproach | null {
+  if (history.length < 3) return null;
+  let minIdx = 0;
+  for (let i = 1; i < history.length; i++) {
+    if (history[i].separation < history[minIdx].separation) minIdx = i;
+  }
+  const latest = history.at(-1)!;
+  const minPt = history[minIdx];
+  const passed = minIdx > 0 && minIdx < history.length - 1 && latest.separation > minPt.separation + 40;
+  return passed ? {time: minPt.time, separation: minPt.separation, passed: true} : null;
+}
+
+export function GuidedLesson({
+  history, stats, config, live, onPlay,
+}: {
+  history: Stats[]; stats?: Stats; config: Config; live: boolean; onPlay: () => void;
+}) {
+  const [guess, setGuess] = useState<'bounce' | 'stick' | 'pass' | null>(null);
+  const closest = config.preset === 'collision' ? findClosestApproach(history) : null;
+  const sepMpc = stats ? fmt(stats.separation / 1000, 2) : '—';
+  const modelText = config.sigma > 0
+    ? `SIDM recorded ${fmt(stats?.scatter)} scattering events in the dense core`
+    : 'CDM has zero self-interactions, so particles felt only gravity';
+
+  return <section className="panel guided-lesson" aria-label="Guided collision lesson">
+    <div className="guided-row">
+      <div className="guided-prompt">
+        <strong>When two galaxy clusters collide, do their dark matter halos bounce, stick, or pass through?</strong>
+        <div className="guided-choices" role="group" aria-label="Your prediction">
+          {([['bounce','Bounce'],['stick','Stick'],['pass','Pass through']] as const).map(([key,label]) =>
+            <button key={key} type="button" aria-pressed={guess === key}
+              className={'guided-pill ' + (guess === key ? 'active' : '')}
+              onClick={() => setGuess(key)}>{label}</button>)}
+          <button type="button" className="button primary guided-play" onClick={onPlay}>
+            {live ? 'Pause' : stats?.step ? 'Resume' : 'Play'}
+          </button>
+        </div>
+      </div>
+      <div className="guided-watch">
+        <span>Watch halo distance</span>
+        <strong>{config.preset === 'isolated' ? '—' : `${sepMpc} Mpc`}</strong>
+        {closest && <small className="closest-badge">First closest approach: {fmt(closest.time)} Myr ({fmt(closest.separation / 1000, 2)} Mpc)</small>}
+      </div>
+    </div>
+    {closest ? <p className="guided-outcome">
+      <strong>Result from your run:</strong>{' '}
+      The halos reached first closest approach at {fmt(closest.time)} Myr ({fmt(closest.separation / 1000, 2)} Mpc) and passed through each other instead of bouncing or sticking, now separated by {sepMpc} Mpc.{' '}
+      {guess === 'pass' ? 'Your prediction matched! ' : guess ? `You guessed “${guess}”, but ` : ''}
+      {modelText}.
+    </p> : guess && <p className="guided-hint muted">
+      Prediction saved ({guess === 'pass' ? 'Pass through' : guess === 'bounce' ? 'Bounce' : 'Stick'}). Press Play and watch the distance between halos as they cross first closest approach.
+    </p>}
+  </section>;
+}
 
 export type Experiment = {
   id: string;

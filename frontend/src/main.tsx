@@ -6,7 +6,7 @@ import {Benchmark} from './benchmark';
 import {LensingComparison} from './lensing';
 import {Research} from './research';
 import {ComparisonLab} from './comparison';
-import {EducatorDeck, UnderstandPhysics, experiments, type Experiment} from './learning';
+import {EducatorDeck, GuidedLesson, UnderstandPhysics, experiments, findClosestApproach, type Experiment} from './learning';
 import {AlgorithmExplorer} from './algorithms';
 import {defaults, fmt, getFrame, request, type Config, type Frame, type MapData, type ParticleInfo, type Stats} from './model';
 import './style.css';
@@ -228,6 +228,7 @@ function App() {
       </div>
       {downloaded&&<p className="export-status muted" role="status">Download started for {downloaded}. Select it on the comparison page.</p>}
       {error&&<div className="error" role="alert"><span>{error}</span>{!id&&<button className="retry" type="button" disabled={busy} onClick={()=>void initialize(active,activePreset)}>Retry connection</button>}<button onClick={()=>setError('')} >Dismiss</button></div>}
+      {mode==='student'&&<GuidedLesson history={history} stats={stats} config={active} live={live} onPlay={()=>setLive(!live)}/>}
       <div className={mode==='educator'?'educator-grid':'simulation-grid'}>
         {mode==='student'&&<form className="panel setup" onSubmit={(e:FormEvent)=>{e.preventDefault();if(dirty)void initialize(draft,preset);}}>
           <div className="panel-heading">
@@ -372,6 +373,7 @@ function App() {
       {mode==='educator'
         ? <EducatorDeck experiment={activeExp} onSelectExperiment={selectExperiment} onExport={exportLesson}/>
         : <UnderstandPhysics experiment={activeExp} stats={stats} onSelectExperiment={selectExperiment}/>}
+      {mode==='student'&&<AlgorithmExplorer stats={stats} config={active} title="DATA STRUCTURES USED"/>}
       {details&&mode==='student'&&<section className="panel deep-diagnostics"><div className="panel-heading"><h2>Engine diagnostics</h2></div>
         <div className="deep-grid">{([['Depth','depth'],['Aggregates accepted','accepted'],['Nodes opened','opened'],['Stack pushes','pushes'],['Stack pops','pops'],['Force evaluations','interactions'],['Hash collisions','collisions'],['Candidates examined','candidates'],['Tree build (ms)','tree_ms'],['Force walk (ms)','force_ms'],['Last Δt (Myr)','last_dt'],['Heap builds','heap_builds'],['Heap peeks','heap_peeks']] as [string,keyof Stats][]).map(([text,key])=>
         <div key={key}><span>{text}</span><strong>{fmt(stats?.[key],key.endsWith('_ms')||key==='last_dt'?2:0)}</strong></div>)}</div>
@@ -382,9 +384,10 @@ function App() {
       </section>}
       <div className="chart-heading"><div><h2>Evolution</h2></div><span>{names[activePreset]} <b>·</b> Seed {active.seed}</span></div>
       <div className="chart-grid">
-        <Trend history={history} field="separation" label="Halo separation" unit="kpc" color="#efbc75"/>
-        <Trend history={history} field="drift" label="Energy conservation" unit="% drift" color="#b6adfa" scale={100}/>
-        <Trend history={history} field="scatter" label="Scattering events" unit="cumulative" color="#61cadd"/>
+        <Trend history={history} field="separation" label="Halo separation" unit="kpc" color="#2ec4ff"
+          markerTime={active.preset==='collision'?findClosestApproach(history)?.time:undefined} markerLabel="Closest approach"/>
+        <Trend history={history} field="drift" label="Energy conservation" unit="% drift" color="#c084fc" scale={100}/>
+        <Trend history={history} field="scatter" label="Scattering events" unit="cumulative" color="#38bdf8"/>
       </div>
       <details><summary>Inspect simulation snapshots</summary>
         <Projection id={id} reference={reference} setReference={setReference}/>

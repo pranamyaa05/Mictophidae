@@ -4,147 +4,155 @@ import {fmt, type Config, type Stats} from './model';
 type Algo = 'octree' | 'hash' | 'uf' | 'heap';
 
 const tabs: [Algo, string][] = [
-  ['octree', 'Barnes–Hut Octree'],
-  ['hash', 'Spatial Hashing'],
-  ['uf', 'Union-Find (FoF)'],
-  ['heap', 'Min-Heap Scheduler'],
+  ['octree', 'Octree'],
+  ['hash', 'Spatial Hash'],
+  ['uf', 'Union-Find'],
+  ['heap', 'Min-Heap'],
 ];
 
-function OctreeDiagram() {
-  return <svg className="algo-svg" viewBox="0 0 260 180" aria-label="Educational illustration of quadtree/octree subdivision">
-    <rect x="20" y="14" width="152" height="152" fill="none" stroke="#38bdf8" strokeWidth="1.5"/>
-    <line x1="96" y1="14" x2="96" y2="166" stroke="#38bdf8" strokeWidth="1" opacity=".7"/>
-    <line x1="20" y1="90" x2="172" y2="90" stroke="#38bdf8" strokeWidth="1" opacity=".7"/>
-    <line x1="58" y1="14" x2="58" y2="90" stroke="#38bdf8" strokeWidth=".8" opacity=".45"/>
-    <line x1="20" y1="52" x2="96" y2="52" stroke="#38bdf8" strokeWidth=".8" opacity=".45"/>
-    <circle cx="42" cy="36" r="3" fill="#2ec4ff"/><circle cx="72" cy="30" r="3" fill="#2ec4ff"/>
-    <circle cx="38" cy="70" r="3" fill="#2ec4ff"/><circle cx="130" cy="50" r="3" fill="#d170ff"/>
-    <circle cx="122" cy="122" r="3" fill="#d170ff"/><circle cx="145" cy="136" r="3" fill="#d170ff"/>
-    <circle cx="134" cy="129" r="5" fill="none" stroke="#ffd866" strokeWidth="1.5"/>
-    <line x1="42" y1="36" x2="134" y2="129" stroke="#ffd866" strokeWidth="1" strokeDasharray="4 3"/>
-    <text x="184" y="42" fill="#e2ecf7" fontSize="10" fontFamily="var(--mono)">s / d &lt; θ</text>
-    <text x="184" y="58" fill="#8ea4bb" fontSize="9">Approximate distant</text>
-    <text x="184" y="70" fill="#8ea4bb" fontSize="9">cell via its COM</text>
-    <circle cx="189" cy="100" r="4" fill="none" stroke="#ffd866" strokeWidth="1.5"/>
-    <text x="198" y="103" fill="#8ea4bb" fontSize="9">Center of mass</text>
-  </svg>;
-}
+const meta: Record<Algo, {
+  oneLiner: string;
+  complexity: string;
+  cFunc: string;
+  steps: string[];
+}> = {
+  octree: {
+    oneLiner: 'Groups distant particles into boxes so gravity is summed once per box instead of every pair.',
+    complexity: 'O(N log N) typical force walk',
+    cFunc: 'core/octree.c → tree_build(), tree_gravity()',
+    steps: ['1. Bounding cube wraps all particles.', '2. Dense cube splits into 8 octants.', '3. Distant octant (s/d < θ) acts as one center-of-mass point.'],
+  },
+  hash: {
+    oneLiner: 'Bins particles into cubic cells so SIDM scattering only checks nearby neighbours.',
+    complexity: 'O(N) build, O(1) cell lookup',
+    cFunc: 'core/spatial_hash.c → grid_build(), grid_pairs()',
+    steps: ['1. Particle coordinate maps to integer cell (ix, iy, iz).', '2. Query checks the 3×3×3 neighbour stencil.', '3. Only pairs inside smoothing radius h are tested.'],
+  },
+  uf: {
+    oneLiner: 'Links particles closer than the FoF link length into connected dark matter groups.',
+    complexity: 'O(α(N)) amortized per find / union',
+    cFunc: 'core/union_find.c → sets_find(), sets_union() via core/analysis.c → measure_groups()',
+    steps: ['1. Each particle starts as its own singleton root.', '2. Linked pairs merge via union by size.', '3. Path compression flattens trees straight to the root.'],
+  },
+  heap: {
+    oneLiner: 'Finds the smallest proposed particle timestep to keep adaptive CDM steps synchronized.',
+    complexity: 'O(N) heapify, O(1) heap_peek',
+    cFunc: 'core/min_heap.c → heapify(), heap_peek() via core/scheduler.c → synchronized_step()',
+    steps: ['1. Every particle proposes a dyadic Δt from acceleration.', '2. heapify() builds the min-heap array in O(N).', '3. heap_peek() reads the minimum Δt at index 0. (Only heapify and peek are used.)'],
+  },
+};
 
-function HashDiagram() {
-  return <svg className="algo-svg" viewBox="0 0 260 180" aria-label="Educational illustration of spatial hash neighbour cells">
-    {[0,1,2,3].map(r => [0,1,2,3].map(c => {
+function DemoDiagram({tab, step}: {tab: Algo; step: number}) {
+  if (tab === 'octree') return <svg className="algo-svg" viewBox="0 0 260 150" aria-label="Demo octree subdivision">
+    <rect x="44" y="10" width="130" height="130" fill="none" stroke="#38bdf8" strokeWidth="1.5"/>
+    {step >= 1 && <><line x1="109" y1="10" x2="109" y2="140" stroke="#38bdf8" strokeWidth="1" opacity=".75"/>
+      <line x1="44" y1="75" x2="174" y2="75" stroke="#38bdf8" strokeWidth="1" opacity=".75"/></>}
+    {step >= 2 && <><line x1="76" y1="10" x2="76" y2="75" stroke="#38bdf8" strokeWidth=".8" opacity=".45"/>
+      <line x1="44" y1="42" x2="109" y2="42" stroke="#38bdf8" strokeWidth=".8" opacity=".45"/>
+      <circle cx="142" cy="108" r="7" fill="none" stroke="#ffd866" strokeWidth="1.6"/>
+      <line x1="60" y1="26" x2="142" y2="108" stroke="#ffd866" strokeWidth="1.2" strokeDasharray="4 3"/></>}
+    <circle cx="60" cy="26" r="3" fill="#2ec4ff"/><circle cx="88" cy="28" r="3" fill="#2ec4ff"/>
+    <circle cx="132" cy="100" r="3" fill="#d170ff"/><circle cx="152" cy="116" r="3" fill="#d170ff"/>
+    <text x="184" y="34" fill="#9fb0c3" fontSize="9.5" fontFamily="var(--mono)">Demo</text>
+    {step >= 2 && <text x="184" y="54" fill="#ffd866" fontSize="9" fontFamily="var(--mono)">s/d &lt; θ</text>}
+  </svg>;
+  if (tab === 'hash') return <svg className="algo-svg" viewBox="0 0 260 150" aria-label="Demo spatial hash grid">
+    {[0,1,2].map(r => [0,1,2].map(c => {
       const center = r === 1 && c === 1;
-      const neigh = r <= 2 && c <= 2;
-      return <rect key={r+'-'+c} x={24 + c*36} y={18 + r*36} width="34" height="34" rx="4"
-        fill={center ? 'rgba(56,189,248,.22)' : neigh ? 'rgba(209,112,255,.1)' : 'rgba(148,179,214,.03)'}
-        stroke={center ? '#38bdf8' : neigh ? 'rgba(209,112,255,.45)' : 'rgba(148,179,214,.18)'}/>;
+      const hi = step >= 1 ? (center || step >= 1) : center;
+      return <rect key={r+'-'+c} x={56 + c*38} y={18 + r*38} width="36" height="36" rx="4"
+        fill={center ? 'rgba(56,189,248,.24)' : hi ? 'rgba(209,112,255,.11)' : 'rgba(148,179,214,.04)'}
+        stroke={center ? '#38bdf8' : hi ? 'rgba(209,112,255,.45)' : 'rgba(148,179,214,.2)'}/>;
     }))}
-    <circle cx="77" cy="71" r="4" fill="#2ec4ff"/>
-    <circle cx="110" cy="64" r="3" fill="#d170ff"/><circle cx="88" cy="104" r="3" fill="#d170ff"/>
-    <circle cx="145" cy="140" r="3" fill="#64748b"/>
-    <text x="180" y="54" fill="#e2ecf7" fontSize="10" fontFamily="var(--mono)">3×3×3 stencil</text>
-    <text x="180" y="70" fill="#8ea4bb" fontSize="9">Only adjacent cells</text>
-    <text x="180" y="82" fill="#8ea4bb" fontSize="9">yield candidate pairs</text>
-    <text x="180" y="114" fill="#8ea4bb" fontSize="9">Distant particles</text>
-    <text x="180" y="126" fill="#8ea4bb" fontSize="9">are skipped in O(1)</text>
+    <circle cx="112" cy="74" r="4" fill="#2ec4ff"/>
+    <circle cx="144" cy="68" r="3.5" fill="#d170ff"/>
+    {step >= 2 && <line x1="112" y1="74" x2="144" y2="68" stroke="#ffd866" strokeWidth="1.5" strokeDasharray="3 2"/>}
+    <text x="184" y="34" fill="#9fb0c3" fontSize="9.5" fontFamily="var(--mono)">Demo</text>
   </svg>;
-}
-
-function UfDiagram() {
-  return <svg className="algo-svg" viewBox="0 0 260 180" aria-label="Educational illustration of Union-Find tree with path compression">
-    <line x1="90" y1="38" x2="54" y2="88" stroke="#38bdf8" strokeWidth="1.5"/>
-    <line x1="90" y1="38" x2="126" y2="88" stroke="#38bdf8" strokeWidth="1.5"/>
-    <line x1="54" y1="88" x2="36" y2="140" stroke="#d170ff" strokeWidth="1.5"/>
-    <line x1="54" y1="88" x2="74" y2="140" stroke="#d170ff" strokeWidth="1.5"/>
-    <path d="M36 140 Q 20 82 82 40" fill="none" stroke="#ffd866" strokeWidth="1.2" strokeDasharray="4 3"/>
-    {[[90,38,'R'],[54,88,'A'],[126,88,'B'],[36,140,'C'],[74,140,'D']].map(([x,y,l]) =>
-      <g key={String(l)}><circle cx={Number(x)} cy={Number(y)} r="12" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.5"/>
+  if (tab === 'uf') return <svg className="algo-svg" viewBox="0 0 260 150" aria-label="Demo union-find tree">
+    {step >= 1 && <><line x1="112" y1="30" x2="72" y2="78" stroke="#38bdf8" strokeWidth="1.4"/>
+      <line x1="112" y1="30" x2="152" y2="78" stroke="#38bdf8" strokeWidth="1.4"/>
+      <line x1="72" y1="78" x2="52" y2="122" stroke="#d170ff" strokeWidth="1.4"/></>}
+    {step >= 2 && <path d="M52 122 Q 26 70 100 32" fill="none" stroke="#ffd866" strokeWidth="1.4" strokeDasharray="4 3"/>}
+    {[[112,30,'R'],[72,78,'A'],[152,78,'B'],[52,122,'C']].map(([x,y,l]) =>
+      <g key={String(l)}><circle cx={Number(x)} cy={Number(y)} r="12" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.4"/>
         <text x={Number(x)} y={Number(y)+4} textAnchor="middle" fill="#f1f5f9" fontSize="10" fontFamily="var(--mono)">{l}</text></g>)}
-    <text x="166" y="64" fill="#ffd866" fontSize="9" fontFamily="var(--mono)">Path compression</text>
-    <text x="166" y="80" fill="#8ea4bb" fontSize="9">Links nodes straight</text>
-    <text x="166" y="92" fill="#8ea4bb" fontSize="9">to root for ~O(α(N))</text>
-    <text x="166" y="122" fill="#8ea4bb" fontSize="9">Union by size keeps</text>
-    <text x="166" y="134" fill="#8ea4bb" fontSize="9">FoF trees shallow</text>
+    <text x="184" y="34" fill="#9fb0c3" fontSize="9.5" fontFamily="var(--mono)">Demo</text>
   </svg>;
-}
-
-function HeapDiagram() {
-  return <svg className="algo-svg" viewBox="0 0 260 180" aria-label="Educational illustration of min-heap event scheduler">
-    <line x1="92" y1="38" x2="54" y2="90" stroke="#38bdf8" strokeWidth="1.4"/>
-    <line x1="92" y1="38" x2="130" y2="90" stroke="#38bdf8" strokeWidth="1.4"/>
-    <line x1="54" y1="90" x2="34" y2="142" stroke="#d170ff" strokeWidth="1.2"/>
-    <line x1="54" y1="90" x2="74" y2="142" stroke="#d170ff" strokeWidth="1.2"/>
-    {[[92,38,'0.25',true],[54,90,'0.50',false],[130,90,'1.00',false],[34,142,'1.00',false],[74,142,'2.00',false]].map(([x,y,l,top],i) =>
-      <g key={i}><circle cx={Number(x)} cy={Number(y)} r="15" fill={top ? 'rgba(56,189,248,.2)' : '#0f172a'} stroke={top ? '#ffd866' : '#38bdf8'} strokeWidth="1.4"/>
+  return <svg className="algo-svg" viewBox="0 0 260 150" aria-label="Demo min-heap">
+    <line x1="112" y1="30" x2="72" y2="82" stroke="#38bdf8" strokeWidth="1.4"/>
+    <line x1="112" y1="30" x2="152" y2="82" stroke="#38bdf8" strokeWidth="1.4"/>
+    <line x1="72" y1="82" x2="52" y2="124" stroke="#d170ff" strokeWidth="1.2"/>
+    {[[112,30, step >= 1 ? '0.25' : '1.00', step >= 2],[72,82, step >= 1 ? '0.50' : '0.25', false],[152,82,'1.00',false],[52,124,'2.00',false]].map(([x,y,l,hi],i) =>
+      <g key={i}><circle cx={Number(x)} cy={Number(y)} r="15"
+        fill={hi ? 'rgba(255,216,102,.22)' : '#0f172a'} stroke={hi ? '#ffd866' : '#38bdf8'} strokeWidth="1.4"/>
         <text x={Number(x)} y={Number(y)+3} textAnchor="middle" fill="#f1f5f9" fontSize="8.5" fontFamily="var(--mono)">{l}</text></g>)}
-    <text x="168" y="42" fill="#ffd866" fontSize="9" fontFamily="var(--mono)">Min Δt at root</text>
-    <text x="168" y="64" fill="#8ea4bb" fontSize="9">Adaptive mode peeks</text>
-    <text x="168" y="76" fill="#8ea4bb" fontSize="9">smallest proposed</text>
-    <text x="168" y="88" fill="#8ea4bb" fontSize="9">step interval (Myr).</text>
+    <text x="184" y="34" fill="#9fb0c3" fontSize="9.5" fontFamily="var(--mono)">Demo</text>
+    {step >= 2 && <text x="184" y="54" fill="#ffd866" fontSize="9" fontFamily="var(--mono)">peek → 0.25</text>}
   </svg>;
 }
 
-export function AlgorithmExplorer({stats, config}: {stats?: Stats; config: Config}) {
+export function AlgorithmExplorer({stats, config, title = 'Data structures used'}: {
+  stats?: Stats; config: Config; title?: string;
+}) {
   const [tab, setTab] = useState<Algo>('octree');
+  const [step, setStep] = useState(0);
+  const info = meta[tab];
   const card = (label: string, value: string) => <div className="algo-stat"><span>{label}</span><strong>{value}</strong></div>;
 
-  return <div className="algo-explorer">
-    <div className="segments algo-tabs">
-      {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
+  return <section className="panel algo-explorer">
+    <div className="panel-heading">
+      <h2>{title}</h2>
+      <div className="educator-pills" role="tablist" aria-label="Data structures">
+        {tabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key}
+          className={'educator-pill ' + (tab === key ? 'active' : '')}
+          onClick={() => { setTab(key); setStep(0); }}>{label}</button>)}
+      </div>
     </div>
-    <div className="algo-grid">
-      <section className="panel">
-        <div className="panel-heading"><h2>Conceptual diagram</h2><span className="viewport-tag">Educational illustration</span></div>
-        <div className="workspace-form">
-          {tab === 'octree' && <OctreeDiagram/>}
-          {tab === 'hash' && <HashDiagram/>}
-          {tab === 'uf' && <UfDiagram/>}
-          {tab === 'heap' && <HeapDiagram/>}
+    <div className="algo-grid" style={{padding: '14px 16px'}}>
+      <div className="algo-demo-box">
+        <div className="algo-demo-head">
+          <span className="viewport-tag">Demo (interactive)</span>
+          <button type="button" className="button viewport-control" onClick={() => setStep(s => (s + 1) % 3)}>
+            Step {step + 1}/3 →
+          </button>
         </div>
-      </section>
-      <section className="panel">
-        <div className="panel-heading"><h2>Live C17 engine metrics</h2><span className="viewport-tag">Actual run data</span></div>
-        <div className="workspace-form">
+        <DemoDiagram tab={tab} step={step}/>
+        <p className="algo-step-text">{info.steps[step]}</p>
+      </div>
+      <div className="algo-info">
+        <p className="algo-oneliner">{info.oneLiner}</p>
+        <dl className="algo-meta">
+          <div><dt>Complexity</dt><dd>{info.complexity}</dd></div>
+          <div><dt>C function</dt><dd>{info.cFunc}</dd></div>
+        </dl>
+        <div className="algo-stats">
           {tab === 'octree' && <>
-            <p className="muted">Recursively subdivides 3D space into 8 octants. Distant cells meeting s/d &lt; θ ({config.theta}) are approximated as a single point mass at their centre of mass, reducing gravity from O(N²) to ~O(N log N).</p>
-            <div className="algo-stats">
-              {card('Octree nodes', fmt(stats?.nodes))}
-              {card('Max depth', fmt(stats?.depth))}
-              {card('Aggregates accepted', fmt(stats?.accepted))}
-              {card('Nodes opened', fmt(stats?.opened))}
-              {card('Stack pushes / pops', stats ? `${fmt(stats.pushes)} / ${fmt(stats.pops)}` : '—')}
-              {card('Tree / Force (ms)', stats ? `${fmt(stats.tree_ms, 2)} / ${fmt(stats.force_ms, 2)}` : '—')}
-            </div>
+            {card('Nodes', fmt(stats?.nodes))}
+            {card('Depth', fmt(stats?.depth))}
+            {card('Accepted / Opened', stats ? `${fmt(stats.accepted)} / ${fmt(stats.opened)}` : '—')}
+            {card('Tree / Force ms', stats ? `${fmt(stats.tree_ms, 2)} / ${fmt(stats.force_ms, 2)}` : '—')}
           </>}
           {tab === 'hash' && <>
-            <p className="muted">Maps each particle to a discrete 3D cell of width equal to the SIDM smoothing radius ({config.smoothing} kpc). Only the 27 neighbouring cells are scanned to generate candidate scattering pairs.</p>
-            <div className="algo-stats">
-              {card('Hash cells used', fmt(stats?.cells))}
-              {card('Hash collisions', fmt(stats?.collisions))}
-              {card('Candidate pairs', fmt(stats?.candidates))}
-              {card('Cumulative scatter', fmt(stats?.scatter))}
-            </div>
+            {card('Hash cells', fmt(stats?.cells))}
+            {card('Collisions', fmt(stats?.collisions))}
+            {card('Candidate pairs', fmt(stats?.candidates))}
+            {card('Scatter events', fmt(stats?.scatter))}
           </>}
           {tab === 'uf' && <>
-            <p className="muted">Groups particles linked within the Friends-of-Friends distance ({config.link} kpc) into connected components using Union-Find with path compression and union by size.</p>
-            <div className="algo-stats">
-              {card('FoF groups', fmt(stats?.groups))}
-              {card('Largest group', fmt(stats?.largest))}
-              {card('Link length', `${config.link} kpc`)}
-              {card('Total particles', fmt(config.count))}
-            </div>
+            {card('FoF groups', fmt(stats?.groups))}
+            {card('Largest group', fmt(stats?.largest))}
+            {card('Link length', `${config.link} kpc`)}
+            {card('Particles', fmt(config.count))}
           </>}
           {tab === 'heap' && <>
-            <p className="muted">Tracks each particle’s proposed acceleration-based step interval. Fixed-step leapfrog is the production default; synchronized adaptive stepping (CDM only) is experimental and rebuilds the heap globally for O(N).</p>
-            <div className="algo-stats">
-              {card('Mode', config.adaptive ? 'Adaptive (experimental)' : 'Fixed leapfrog')}
-              {card('Heap builds', fmt(stats?.heap_builds))}
-              {card('Heap peeks', fmt(stats?.heap_peeks))}
-              {card('Last Δt', stats ? `${fmt(stats.last_dt, 3)} Myr` : '—')}
-            </div>
+            {card('Status', config.adaptive ? 'Active (heapify + peek)' : 'Idle (fixed Δt)')}
+            {card('heap_builds', fmt(stats?.heap_builds))}
+            {card('heap_peeks', fmt(stats?.heap_peeks))}
+            {card('Last Δt', stats ? `${fmt(stats.last_dt, 3)} Myr` : '—')}
           </>}
         </div>
-      </section>
+      </div>
     </div>
-  </div>;
+  </section>;
 }

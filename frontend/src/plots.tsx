@@ -1,8 +1,9 @@
 import {useEffect, useRef} from 'react';
 import {fmt, type MapData, type Stats} from './model';
 
-export function Trend({history, field, label, unit, color, scale = 1}: {
+export function Trend({history, field, label, unit, color, scale = 1, markerTime, markerLabel}: {
   history: Stats[]; field:keyof Stats; label:string; unit:string; color:string; scale?:number;
+  markerTime?: number; markerLabel?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -47,11 +48,21 @@ export function Trend({history, field, label, unit, color, scale = 1}: {
       ctx.strokeStyle=color; ctx.lineWidth=1.7; ctx.stroke();
       ctx.beginPath(); ctx.arc(position(points.length-1),value(points.at(-1)!),3,0,Math.PI*2);
       ctx.fillStyle=color; ctx.fill();
+      if (markerTime != null && markerTime >= first && markerTime <= last) {
+        const mx = startX + (markerTime-left)/(right-left)*(endX-startX);
+        ctx.save();
+        ctx.strokeStyle = '#ffd866'; ctx.lineWidth = 1.2; ctx.setLineDash([3,3]);
+        ctx.beginPath(); ctx.moveTo(mx,top); ctx.lineTo(mx,bottom); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#ffd866'; ctx.font = '9px Inter, sans-serif';
+        ctx.fillText(markerLabel ?? 'Closest approach', Math.min(mx + 4, endX - 64), top + 9);
+        ctx.restore();
+      }
     }
     const observer = new ResizeObserver(draw);
     observer.observe(element); draw();
     return () => observer.disconnect();
-  },[history, field, color, scale]);
+  },[history, field, color, scale, markerTime, markerLabel]);
   const last = history.at(-1)?.[field];
   return <section className="panel trend">
     <div className="trend-top"><h3><span className="dot" style={{background:color}}/>{label}</h3><span>{unit}</span></div>
