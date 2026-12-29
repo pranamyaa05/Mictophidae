@@ -5,12 +5,14 @@ import {HeatMap, Trend} from './plots';
 import {Benchmark} from './benchmark';
 import {LensingComparison} from './lensing';
 import {Research} from './research';
+import {ComparisonLab} from './comparison';
 import {defaults, fmt, getFrame, request, type Config, type Frame, type MapData, type ParticleInfo, type Stats} from './model';
 import './style.css';
 
 const nav = [
   ['simulation','Simulation'],
-  ['projection','Compare with public data'],
+  ['comparison','Comparison Lab'],
+  ['projection','Public data'],
   ['calculator','Calculator'],
   ['validation','Validation'],
   ['research','Research'],
@@ -345,6 +347,10 @@ function App() {
         <a href={'/api/runs/'+id+'/snapshot.h5'}>Download HDF5 snapshot</a>
       </div>}</footer>
     </main> : <main className="workspace secondary">
+      {tab==='comparison'&&<>
+        <Heading section="COMPARISON LAB" title="CDM vs SIDM" text="Two independent C17 simulation engines with identical initial conditions and synchronized playback."/>
+        <ComparisonLab/>
+      </>}
       {tab==='projection'&&<>
         <Heading section="COMPARISON" title="Compare simulation with public data" text="Match your saved C simulation snapshots against a published lensing map."/>
         <LensingComparison onRecord={setResearchRecord}/>

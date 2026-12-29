@@ -291,3 +291,14 @@ td {font-family:var(--mono)}
 .simulation-export,.footer-downloads {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .simulation-export {justify-content:flex-end}
 .export-status {font-size:12px;margin:-14px 0 16px}
+.compare-lab {display:grid;gap:14px}
+.compare-bar {display:flex;flex-wrap:wrap;align-items:end;gap:12px;padding:12px 15px;border-bottom:1px solid var(--edge)}
+.compare-bar .field {min-width:110px;max-width:160px}
+.compare-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.compare-scene {height:320px}
+.compare-metric {margin-left:auto;font:600 12px var(--mono);color:var(--accent);font-variant-numeric:tabular-nums}
+.compare-stats {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 14px;border-top:1px solid var(--edge);font-size:11px}
+.compare-stats div {display:grid;gap:3px}
+.compare-stats dd {text-align:left;font-variant-numeric:tabular-nums}
+.compare-chart {width:100%;height:150px;display:block}
+@media(max-width:860px) {.compare-grid {grid-template-columns:1fr}}
