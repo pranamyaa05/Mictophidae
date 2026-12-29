@@ -6,7 +6,7 @@ import {Benchmark} from './benchmark';
 import {LensingComparison} from './lensing';
 import {Research} from './research';
 import {ComparisonLab} from './comparison';
-import {LearningLab} from './learning';
+import {EducatorDeck, UnderstandPhysics, experiments, type Experiment} from './learning';
 import {AlgorithmExplorer} from './algorithms';
 import {defaults, fmt, getFrame, request, type Config, type Frame, type MapData, type ParticleInfo, type Stats} from './model';
 import './style.css';
@@ -14,7 +14,6 @@ import './style.css';
 const nav = [
   ['simulation','Simulation'],
   ['comparison','Comparison Lab'],
-  ['learning','Learning Lab'],
   ['algorithms','Algorithms'],
   ['projection','Public data'],
   ['calculator','Calculator'],
@@ -52,6 +51,10 @@ function App() {
   const [speed,setSpeed]=useState(4);
   const [show,setShow]=useState<[boolean,boolean]>([true,true]);
   const [showBoxes,setBoxes]=useState(false);
+  const [showHash,setShowHash]=useState(false);
+  const [showHeap,setShowHeap]=useState(false);
+  const [mode,setMode]=useState<'student'|'educator'>('student');
+  const [activeExp,setActiveExp]=useState<Experiment>(experiments[0]);
   const [octreeDepth,setOctreeDepth]=useState(3);
   const [cameraReset,setCameraReset]=useState(0);
   const [cameraCmd,setCameraCmd]=useState<{id:number;preset:CameraPreset|'fit'}|undefined>(undefined);
@@ -178,7 +181,23 @@ function App() {
     <span>{label}</span><div className="input-wrap"><input required type="number" value={typeof draft[key]==='number' ? draft[key] : 0}
     step={step} min={min} max={max} onChange={e=>setDraft({...draft,[key]:e.target.value==='' ? '' : e.target.valueAsNumber})}/>{unit&&<small>{unit}</small>}</div>
   </label>;
-  const selectPreset = (next:string) => {setPreset(next); setDraft({...defaults,...recipes[next],count:draft.count,sigma:draft.sigma,seed:draft.seed});};
+  const selectPreset = (next:string) => {
+    setPreset(next);
+    const matched=experiments.find(e=>e.presetKey===next);
+    if(matched) setActiveExp(matched);
+    setDraft({...defaults,...recipes[next],count:draft.count,sigma:draft.sigma,seed:draft.seed});
+  };
+  const selectExperiment = (exp:Experiment) => {
+    const cfg={...defaults,...exp.params};
+    setActiveExp(exp); setPreset(exp.presetKey); setDraft(cfg);
+    void initialize(cfg, exp.presetKey);
+  };
+  const exportLesson = () => {
+    const payload={platform:'Myctophidae',mode,experiment:activeExp,settings:active,stats};
+    const href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+    const a=document.createElement('a'); a.href=href; a.download=`myctophidae-${activeExp.id}.json`; a.click();
+    setTimeout(()=>URL.revokeObjectURL(href),1000);
+  };
   const selectTab = (next:Tab) => {setTab(next); if(next!=='simulation') setLive(false);};
   const label=active.sigma ? 'SIDM' : 'CDM';
   return <div className="app-shell">
@@ -191,18 +210,26 @@ function App() {
 
     {tab==='simulation' ? <main className="workspace">
       <div className="page-heading">
-        <div><p className="crumb">WORKBENCH <span>/</span> SIMULATION</p><h1>Galaxy cluster collision</h1><p className="subtitle">Play the simulation, then pause and download your results to compare with a public lensing map.</p></div>
+        <div>
+          <p className="crumb">Myctophidae <span>/</span> {mode==='educator'?'Classroom presentation':'Simulation workbench'}</p>
+          <h1>{mode==='educator'?activeExp.title:'Galaxy cluster collision'}</h1>
+          <p className="subtitle">{mode==='educator'?activeExp.summary:'Explore real C17 N-body dark matter collisions, inspect particles, and understand the physics.'}</p>
+        </div>
         <div className="simulation-export">
+          <div className="mode-switch" role="group" aria-label="Workspace mode">
+            <button type="button" aria-pressed={mode==='student'} onClick={()=>setMode('student')}>Student</button>
+            <button type="button" aria-pressed={mode==='educator'} onClick={()=>setMode('educator')}>Educator</button>
+          </div>
           <button className="button primary" onClick={()=>void downloadSimulation()} disabled={!stats?.step||live||busy}>
-            Download simulation JSON
+            Export JSON
           </button>
-          {downloaded&&<button className="button" onClick={()=>selectTab('projection')}>Go to comparison</button>}
+          {downloaded&&<button className="button" onClick={()=>selectTab('projection')}>Compare</button>}
         </div>
       </div>
       {downloaded&&<p className="export-status muted" role="status">Download started for {downloaded}. Select it on the comparison page.</p>}
       {error&&<div className="error" role="alert"><span>{error}</span>{!id&&<button className="retry" type="button" disabled={busy} onClick={()=>void initialize(active,activePreset)}>Retry connection</button>}<button onClick={()=>setError('')} >Dismiss</button></div>}
-      <div className="simulation-grid">
-        <form className="panel setup" onSubmit={(e:FormEvent)=>{e.preventDefault();if(dirty)void initialize(draft,preset);}}>
+      <div className={mode==='educator'?'educator-grid':'simulation-grid'}>
+        {mode==='student'&&<form className="panel setup" onSubmit={(e:FormEvent)=>{e.preventDefault();if(dirty)void initialize(draft,preset);}}>
           <div className="panel-heading">
             <h2>Run configuration</h2>
             {dirty&&<button className="button primary apply-settings" type="submit" disabled={busy}
@@ -244,28 +271,41 @@ function App() {
             </div>}
             <p className="setup-note">Isotropic Plummer initial conditions</p>
           </div>
-        </form>
+        </form>}
 
         <section className="panel view-panel">
           <div className="panel-heading view-heading"><h2>Particle viewport</h2>
             <span className="viewport-tag">3D</span>
             <div className="view-actions">
-              <button className={'button viewport-control'} onClick={toggleOctree} aria-label="Toggle octree boundaries" title="Octree boundaries" aria-pressed={showBoxes} disabled={active.solver==='direct'||(busy&&!live)}>Octree</button>
+              <button className="button viewport-control" onClick={toggleOctree} aria-label="Toggle octree boundaries" title="Show Barnes–Hut octree subdivisions" aria-pressed={showBoxes} disabled={active.solver==='direct'||(busy&&!live)}>Octree</button>
               {showBoxes&&active.solver==='tree'&&<select className="octree-depth" aria-label="Octree depth" value={octreeDepth} onChange={e=>changeOctreeDepth(Number(e.target.value))}>
                 <option value={1}>L1</option><option value={2}>L2</option><option value={3}>L3</option><option value={4}>L4</option></select>}
+              <button className="button viewport-control" onClick={()=>setShowHash(h=>!h)} aria-pressed={showHash} title="Highlight occupied spatial hash cells and selected particle neighbourhood">Spatial hash</button>
+              <button className="button viewport-control" onClick={()=>setShowHeap(h=>!h)} aria-pressed={showHeap} title="Show min-heap scheduler state">Min-heap</button>
               <button className="button viewport-control" onClick={()=>setShowTrails(t=>!t)} aria-pressed={showTrails} title="Toggle recorded particle trails">Trails</button>
               {showTrails&&<select className="octree-depth" aria-label="Trail length" value={trailLength} onChange={e=>setTrailLength(Number(e.target.value))}>
                 <option value={8}>8</option><option value={20}>20</option><option value={40}>40</option></select>}
-              {(['iso','front','top','side'] as CameraPreset[]).map(p=><button key={p} className="button viewport-control" onClick={()=>setCameraPreset(p)} title={p+' view'}>{p[0].toUpperCase()+p.slice(1)}</button>)}
+              <span className="toolbar-sep"/>
               <button className="button viewport-control" onClick={()=>setCameraPreset('fit')} title="Fit simulation to view">Fit</button>
               <button className="button viewport-control" onClick={()=>setCameraReset(cameraReset+1)} aria-label="Reset camera" title="Reset camera">Reset</button>
               <button className="button viewport-control" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void viewport.current?.requestFullscreen()?.catch(()=>{});}} aria-label="Toggle fullscreen" title="Fullscreen">Full</button>
             </div>
           </div>
           <div ref={viewport} className="scene-wrap">
-            <Scene frame={displayFrame} show={show} showBoxes={showBoxes} reset={cameraReset} cameraCommand={cameraCmd}
+            <Scene frame={displayFrame} show={show} showBoxes={showBoxes} showHash={showHash} hashCellSize={active.smoothing}
+              reset={cameraReset} cameraCommand={cameraCmd}
               selectedId={selectedId} onSelect={handleSelectParticle} followSelected={followSelected}
               trails={trailsVersion>=0?activeTrails:undefined}/>
+            {showHeap&&<div className="heap-overlay" role="status">
+              <div className="heap-overlay-head"><strong>Min-heap scheduler</strong>
+                <span className={'heap-badge '+(active.adaptive?'active':'idle')}>{active.adaptive?'Adaptive active':'Idle (fixed Δt)'}</span></div>
+              <dl>
+                <div><dt>Last Δt</dt><dd>{stats?fmt(stats.last_dt,3)+' Myr':'—'}</dd></div>
+                <div><dt>Heap builds</dt><dd>{fmt(stats?.heap_builds)}</dd></div>
+                <div><dt>Heap peeks</dt><dd>{fmt(stats?.heap_peeks)}</dd></div>
+              </dl>
+              {!active.adaptive&&<p>Enable experimental synchronized adaptive stepping in Advanced settings to schedule steps with the heap.</p>}
+            </div>}
             <div className="viewport-top"><span className="status-chip">{replayIndex!==null?'RECORDED':live?'RUNNING':frame?'PAUSED':error?'OFFLINE':'INITIALIZING'}</span><span>{active.solver==='tree'?'Barnes–Hut':'Direct gravity'} <span className="muted">/</span> {label}</span></div>
             <div className="view-legend">
               <button aria-pressed={show[0]} onClick={()=>setShow([!show[0],show[1]])} className="halo-a">Halo A</button>
@@ -292,7 +332,7 @@ function App() {
           </div>
         </section>
 
-        <aside className="diagnostic-stack">
+        {mode==='student'&&<aside className="diagnostic-stack">
           <section className="panel telemetry">
             <div className="panel-heading"><h2>Run telemetry</h2></div>
             <div className="telemetry-main"><span>HALO SEPARATION</span><strong>{active.preset==='isolated'?'—':fmt(stats?.separation === undefined ? undefined : stats.separation/1000,2)} <small>Mpc</small></strong></div>
@@ -327,9 +367,12 @@ function App() {
               <div><dt>Min-heap</dt><dd title={active.adaptive?"Heap schedules each synchronization step":"Fixed-step integration active"}>{active.adaptive?"Active":"Idle"}</dd></div></dl>
             <button className="disclosure inspect" onClick={()=>{setDetails(!details);if(!details&&id)void loadGroups();}} aria-expanded={details}><span>{details?'Hide diagnostics':'Inspect diagnostics'}</span></button>
           </section>
-        </aside>
+        </aside>}
       </div>
-      {details&&<section className="panel deep-diagnostics"><div className="panel-heading"><h2>Engine diagnostics</h2></div>
+      {mode==='educator'
+        ? <EducatorDeck experiment={activeExp} onSelectExperiment={selectExperiment} onExport={exportLesson}/>
+        : <UnderstandPhysics experiment={activeExp} stats={stats} onSelectExperiment={selectExperiment}/>}
+      {details&&mode==='student'&&<section className="panel deep-diagnostics"><div className="panel-heading"><h2>Engine diagnostics</h2></div>
         <div className="deep-grid">{([['Depth','depth'],['Aggregates accepted','accepted'],['Nodes opened','opened'],['Stack pushes','pushes'],['Stack pops','pops'],['Force evaluations','interactions'],['Hash collisions','collisions'],['Candidates examined','candidates'],['Tree build (ms)','tree_ms'],['Force walk (ms)','force_ms'],['Last Δt (Myr)','last_dt'],['Heap builds','heap_builds'],['Heap peeks','heap_peeks']] as [string,keyof Stats][]).map(([text,key])=>
         <div key={key}><span>{text}</span><strong>{fmt(stats?.[key],key.endsWith('_ms')||key==='last_dt'?2:0)}</strong></div>)}</div>
         <div className="groups"><button className="button" disabled={!id} onClick={()=>void loadGroups()}>Refresh FoF groups</button>
@@ -354,10 +397,6 @@ function App() {
       {tab==='comparison'&&<>
         <Heading section="COMPARISON LAB" title="CDM vs SIDM" text="Two independent C17 simulation engines with identical initial conditions and synchronized playback."/>
         <ComparisonLab/>
-      </>}
-      {tab==='learning'&&<>
-        <Heading section="LEARNING LAB" title="Guided experiments & Educator mode" text="Launch real C-engine presets, make predictions, and explore core halo collision physics."/>
-        <LearningLab onLaunch={(cfg, key)=>{setDraft(cfg); setPreset(key); setTab('simulation'); void initialize(cfg, key);}}/>
       </>}
       {tab==='algorithms'&&<>
         <Heading section="ALGORITHM EXPLORER" title="Data structures in the C17 engine" text="Inspect Barnes–Hut, spatial hashing, Union-Find, and min-heap scheduling with live counters from your active simulation."/>

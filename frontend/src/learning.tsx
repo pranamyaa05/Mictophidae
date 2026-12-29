@@ -1,159 +1,186 @@
 import {useState} from 'react';
-import {defaults, type Config} from './model';
+import type {Config, Stats} from './model';
 
-type Experiment = {
+export type Experiment = {
   id: string;
   title: string;
   summary: string;
   objective: string;
+  phenomena: string;
   question: string;
   answer: string;
   observe: string[];
+  instructorNotes: string[];
   presetKey: string;
   params: Partial<Config>;
 };
 
-const experiments: Experiment[] = [
+export const experiments: Experiment[] = [
   {
-    id: 'head-on', title: '1. Head-on halo collision',
-    summary: 'Two equal-mass Plummer halos approach directly along a shared axis.',
-    objective: 'Observe core passage, tidal stripping, and gravitational slowing.',
+    id: 'head-on', title: 'Head-on collision',
+    summary: 'Two equal-mass Plummer halos fall straight toward each other along one axis.',
+    objective: 'Observe core passage, gravitational slowing, and symmetric post-passage shells.',
+    phenomena: 'Collisionless gravity · tidal stripping · phase mixing',
     question: 'Do collisionless dark matter halos bounce off each other on first contact?',
-    answer: 'No. In CDM, particles pass straight through each other under gravity alone and only slow down because of gravitational attraction.',
-    observe: ['Track halo separation falling to a minimum near first passage.', 'Notice particles forming symmetric shells after passage.'],
+    answer: 'No. In CDM, particles stream straight through each other under gravity alone and only decelerate because of the combined gravitational potential.',
+    observe: ['Halo separation drops to a minimum near first passage.', 'Particles form symmetric outer shells after crossing.'],
+    instructorNotes: ['Start paused to show the initial 4 Mpc separation.', 'Run past first passage and point out that particles interpenetrate without bouncing.'],
     presetKey: 'head', params: {preset: 'collision', ratio: 1, impact: 0, speed: 1000, sigma: 0, count: 3200},
   },
   {
-    id: 'off-centre', title: '2. Off-centre collision',
-    summary: 'A nonzero impact parameter gives the system net orbital angular momentum.',
-    objective: 'See how angular momentum produces curved tidal tails instead of symmetric shells.',
-    question: 'What happens to the trajectory when the impact parameter increases from 0 to 850 kpc?',
-    answer: 'The halos swing past each other in curved arcs, producing asymmetric tidal bridges and staying separated longer.',
-    observe: ['Compare the XY view with the head-on run.', 'Watch halo separation stay higher at closest approach.'],
+    id: 'off-centre', title: 'Off-centre collision',
+    summary: 'Adding an 850 kpc impact parameter introduces net orbital angular momentum.',
+    objective: 'See how angular momentum creates curved tidal tails and longer orbital decay.',
+    phenomena: 'Angular momentum · tidal bridges · orbital deflection',
+    question: 'What changes when the impact parameter grows from 0 to 850 kpc?',
+    answer: 'The halos swing past each other in curved arcs, producing asymmetric tidal tails and staying separated longer at closest approach.',
+    observe: ['Compare the curved bridge with the head-on merger.', 'Enable Trails to trace orbital deflection.'],
+    instructorNotes: ['Highlight the offset before pressing Play.', 'Pause near closest approach to show the tidal bridge connecting Halo A and Halo B.'],
     presetKey: 'offset', params: {preset: 'collision', ratio: 1, impact: 850, speed: 1000, sigma: 0, count: 3200},
   },
   {
-    id: 'unequal', title: '3. Unequal-mass merger',
-    summary: 'A smaller satellite halo merges into a halo three times as massive.',
-    objective: 'Understand how mass ratio drives asymmetric disruption and dynamical friction.',
-    question: 'Which halo experiences stronger tidal disruption during passage?',
-    answer: 'The less massive secondary halo (Halo B) is stretched and disrupted much more strongly by the primary halo’s deeper potential well.',
-    observe: ['Toggle Halo A / Halo B visibility to inspect the stripped satellite.', 'Check FoF group counts after passage.'],
+    id: 'unequal', title: 'Unequal-mass merger',
+    summary: 'A smaller satellite halo merges into a primary halo three times as massive.',
+    objective: 'Understand asymmetric tidal disruption and dynamical friction.',
+    phenomena: 'Mass ratio · tidal stripping · potential well depth',
+    question: 'Which halo is disrupted more strongly during passage?',
+    answer: 'The lower-mass secondary halo (Halo B) is stretched and stripped much more strongly by the deeper potential well of Halo A.',
+    observe: ['Toggle Halo A / B visibility to isolate the stripped satellite.', 'Compare FoF group counts after passage.'],
+    instructorNotes: ['Hide Halo A briefly after core passage so students see Halo B stretched into a stream.'],
     presetKey: 'unequal', params: {preset: 'collision', ratio: 0.33, impact: 400, speed: 900, sigma: 0, count: 3200},
   },
   {
-    id: 'cdm-sidm', title: '4. CDM vs SIDM',
-    summary: 'Introduce self-interactions (σ/m = 1.5 cm²/g) to see momentum exchange in dense cores.',
-    objective: 'Distinguish collisionless gravity from isotropic elastic dark matter scattering.',
-    question: 'Where are SIDM scattering events most frequent?',
-    answer: 'Inside the overlapping high-density central cores, where local particle density and relative velocity peak.',
-    observe: ['Open the Comparison Lab for synchronized side-by-side CDM vs SIDM.', 'Watch cumulative scattering events jump during core passage.'],
+    id: 'cdm-sidm', title: 'CDM vs SIDM',
+    summary: 'Enable elastic self-interactions (σ/m = 1.5 cm²/g) so particles exchange momentum in dense cores.',
+    objective: 'Contrast collisionless gravity with local dark matter scattering.',
+    phenomena: 'Self-interacting dark matter · elastic scattering · core heating',
+    question: 'Where do most SIDM scattering events take place?',
+    answer: 'In the overlapping high-density cores during passage, where both particle density and relative velocity peak.',
+    observe: ['Watch cumulative scattering jump around closest approach.', 'Open Comparison Lab for synchronized side-by-side CDM vs SIDM.'],
+    instructorNotes: ['Run CDM first, note zero scattering, then switch directly to this preset and compare the scattering counter.'],
     presetKey: 'head', params: {preset: 'collision', ratio: 1, impact: 0, speed: 1000, sigma: 1.5, count: 3200},
   },
   {
-    id: 'cross-section', title: '5. Effect of cross-section',
-    summary: 'Stronger self-interaction cross-section (σ/m = 4 cm²/g) amplifies core scattering.',
-    objective: 'Test how scattering probability scales with σ/m and monitor optical depth.',
-    question: 'What numerical warning becomes important at high σ/m?',
-    answer: 'Per-step optical depth can exceed 0.1, meaning multiple scatterings per step become likely unless Δt is reduced.',
-    observe: ['Check the telemetry panel for the optical depth indicator.', 'Compare scatter counts with σ/m = 1.5 cm²/g.'],
+    id: 'cross-section', title: 'Cross-section (σ/m)',
+    summary: 'Raise σ/m to 4 cm²/g to test strong scattering and inspect optical depth.',
+    objective: 'See how scattering probability grows with σ/m and when Δt must shrink.',
+    phenomena: 'Scattering rate · optical depth · timestep accuracy',
+    question: 'What numerical warning matters most at high σ/m?',
+    answer: 'Per-step optical depth can exceed 0.1, meaning multiple scatterings per step become likely unless Δt is lowered.',
+    observe: ['Check the optical depth warning in telemetry.', 'Toggle Spatial Hash to see the local smoothing cell stencil.'],
+    instructorNotes: ['Use this preset to discuss numerical convergence and why timestep choice matters in Monte Carlo SIDM.'],
     presetKey: 'head', params: {preset: 'collision', ratio: 1, impact: 0, speed: 1000, sigma: 4.0, count: 3200},
   },
   {
-    id: 'velocity', title: '6. Effect of collision velocity',
-    summary: 'Double the initial relative speed to 2,000 km/s.',
-    objective: 'Compare high-speed flybys against slower bound mergers.',
-    question: 'Does a higher relative speed make the halos more likely to merge quickly?',
-    answer: 'No. Higher kinetic energy overcomes mutual gravitational attraction more easily, shortening passage duration and favouring escape.',
-    observe: ['Watch separation rebound quickly after core passage.', 'Compare energy drift across the faster encounter.'],
+    id: 'velocity', title: 'Relative velocity',
+    summary: 'Double the initial approach speed to 2,000 km/s.',
+    objective: 'Distinguish fast unbound flybys from slower gravitational mergers.',
+    phenomena: 'Kinetic vs potential energy · escape velocity',
+    question: 'Does a higher collision speed make the halos merge faster?',
+    answer: 'No. Greater kinetic energy resists gravitational binding, so the halos pass quickly and separate farther afterward.',
+    observe: ['Track how rapidly separation rebounds after minimum.', 'Compare passage duration with the 1,000 km/s run.'],
+    instructorNotes: ['Ask students to predict whether higher speed helps or prevents a merger before pressing Play.'],
     presetKey: 'head', params: {preset: 'collision', ratio: 1, impact: 0, speed: 2000, sigma: 0, count: 3200},
   },
   {
-    id: 'impact', title: '7. Effect of impact parameter',
-    summary: 'A wide 1,600 kpc offset produces a glancing gravitational flyby.',
-    objective: 'Observe weak tidal distortion versus direct core overlap.',
+    id: 'impact', title: 'Impact parameter',
+    summary: 'A wide 1,600 kpc offset produces a glancing encounter with weak core overlap.',
+    objective: 'See why large impact parameters suppress both disruption and SIDM scattering.',
+    phenomena: 'Glancing flyby · low core density overlap',
     question: 'How does a large impact parameter affect SIDM scattering?',
-    answer: 'With little core overlap, local density stays low and SIDM scattering drops dramatically compared to a head-on merger.',
-    observe: ['Switch between Front and Top camera presets to see the wide arc.', 'Enable particle trails to follow orbital deflection.'],
+    answer: 'With little core overlap, local density stays low and scattering events fall sharply compared to a head-on pass.',
+    observe: ['Compare cumulative scatter counts against the head-on SIDM run.'],
+    instructorNotes: ['Use a single pass to connect geometry (impact parameter) directly to physical interaction probability.'],
     presetKey: 'offset', params: {preset: 'collision', ratio: 1, impact: 1600, speed: 1000, sigma: 1.5, count: 3200},
-  },
-  {
-    id: 'resolution', title: '8. Effect of particle count',
-    summary: 'Increase resolution to 6,400 particles to inspect shot-noise reduction.',
-    objective: 'Relate finite-N sampling noise to simulation cost and tree walk time.',
-    question: 'What happens to runtime and octree nodes as particle count doubles?',
-    answer: 'Both octree node count and Barnes–Hut force evaluation time grow roughly as N log N, while density maps become noticeably smoother.',
-    observe: ['Open Inspect diagnostics to compare tree build and force walk ms.', 'Toggle Octree boundaries (L3) to see finer subdivision.'],
-    presetKey: 'head', params: {preset: 'collision', ratio: 1, impact: 0, speed: 1000, sigma: 0, count: 6400},
   },
 ];
 
-export function LearningLab({onLaunch}: {onLaunch: (config: Config, presetKey: string) => void}) {
-  const [selected, setSelected] = useState(experiments[0].id);
-  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
-  const [educator, setEducator] = useState(false);
-  const exp = experiments.find(e => e.id === selected) ?? experiments[0];
+export function UnderstandPhysics({
+  experiment, stats, onSelectExperiment,
+}: {
+  experiment: Experiment;
+  stats?: Stats;
+  onSelectExperiment: (exp: Experiment) => void;
+}) {
+  const [revealed, setRevealed] = useState(false);
 
-  function exportLesson() {
-    const payload = {platform: 'Myctophidae', mode: educator ? 'educator' : 'student', experiment: exp};
-    const href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'}));
-    const a = document.createElement('a'); a.href = href; a.download = `myctophidae-lesson-${exp.id}.json`; a.click();
-    setTimeout(() => URL.revokeObjectURL(href), 1000);
-  }
-
-  return <div className={'learning-lab ' + (educator ? 'educator-mode' : '')}>
-    <div className="learning-toolbar">
-      <div className="segments" style={{maxWidth: 260}}>
-        <button type="button" aria-pressed={!educator} onClick={() => setEducator(false)}>Student guide</button>
-        <button type="button" aria-pressed={educator} onClick={() => setEducator(true)}>Educator mode</button>
+  return <section className="panel understand-panel">
+    <div className="panel-heading">
+      <h2>Understand the physics</h2>
+      <span className="understand-tag">{experiment.phenomena}</span>
+      <select className="understand-select" aria-label="Choose guided experiment"
+        value={experiment.id}
+        onChange={e => {
+          const found = experiments.find(x => x.id === e.target.value);
+          if (found) { setRevealed(false); onSelectExperiment(found); }
+        }}>
+        {experiments.map(exp => <option key={exp.id} value={exp.id}>{exp.title}</option>)}
+      </select>
+    </div>
+    <div className="understand-grid">
+      <div className="understand-col">
+        <h3>What is happening</h3>
+        <p>{experiment.summary}</p>
+        <p className="muted" style={{marginTop: 6}}>{experiment.objective}</p>
       </div>
-      <button className="button" onClick={exportLesson}>Export lesson JSON</button>
+      <div className="understand-col">
+        <h3>What to observe</h3>
+        <ul>{experiment.observe.map((item, i) => <li key={i}>{item}</li>)}</ul>
+        {stats && <p className="understand-live">
+          Live: {stats.step} steps · {stats.scatter} scatter events · {stats.groups} FoF groups
+        </p>}
+      </div>
+      <div className="understand-col">
+        <h3>Predict before you run</h3>
+        <p>{experiment.question}</p>
+        <button type="button" className="button" style={{marginTop: 8}} onClick={() => setRevealed(r => !r)}>
+          {revealed ? 'Hide explanation' : 'Reveal explanation'}
+        </button>
+        {revealed && <p className="lesson-answer">{experiment.answer}</p>}
+      </div>
     </div>
-    <div className="learning-grid">
-      <section className="panel learning-list">
-        <div className="panel-heading"><h2>{educator ? 'Classroom demos' : 'Guided experiments'}</h2></div>
-        <div className="lesson-items">
-          {experiments.map(item => <button key={item.id} type="button" className={'lesson-item ' + (item.id === selected ? 'active' : '')}
-            onClick={() => setSelected(item.id)}>
-            <strong>{item.title}</strong>
-            <span>{item.params.sigma ? `SIDM σ/m=${item.params.sigma}` : 'CDM'} · {item.params.count} particles</span>
-          </button>)}
-        </div>
-      </section>
-      <section className="panel learning-detail">
-        <div className="panel-heading">
-          <h2>{exp.title}</h2>
-          <button className="button primary" style={{marginLeft: 'auto'}}
-            onClick={() => onLaunch({...defaults, ...exp.params}, exp.presetKey)}>Launch in Simulation</button>
-        </div>
-        <div className="workspace-form">
-          <p className="lesson-summary">{exp.summary}</p>
-          <div className="lesson-block"><h3>Learning objective</h3><p className="muted">{exp.objective}</p></div>
-          <div className="lesson-block">
-            <h3>Parameters</h3>
-            <div className="param-pills">
-              <span>{exp.params.sigma ? `SIDM σ/m = ${exp.params.sigma} cm²/g` : 'CDM (σ/m = 0)'}</span>
-              <span>v = {exp.params.speed} km/s</span>
-              <span>b = {exp.params.impact} kpc</span>
-              <span>ratio = {exp.params.ratio}</span>
-              <span>N = {exp.params.count}</span>
-            </div>
-          </div>
-          <div className="lesson-block">
-            <h3>Prediction question</h3>
-            <p>{exp.question}</p>
-            <button type="button" className="button" style={{marginTop: 8}}
-              onClick={() => setRevealed(r => ({...r, [exp.id]: !r[exp.id]}))}>
-              {revealed[exp.id] ? 'Hide explanation' : 'Reveal explanation'}
-            </button>
-            {revealed[exp.id] && <p className="lesson-answer">{exp.answer}</p>}
-          </div>
-          <div className="lesson-block">
-            <h3>What to observe</h3>
-            <ul className="lesson-observations">{exp.observe.map((line, i) => <li key={i}>{line}</li>)}</ul>
-          </div>
-        </div>
-      </section>
+  </section>;
+}
+
+export function EducatorDeck({
+  experiment, onSelectExperiment, onExport,
+}: {
+  experiment: Experiment;
+  onSelectExperiment: (exp: Experiment) => void;
+  onExport: () => void;
+}) {
+  const [showAnswer, setShowAnswer] = useState(false);
+
+  return <section className="panel educator-deck">
+    <div className="panel-heading">
+      <h2>Classroom presenter guide</h2>
+      <div className="educator-pills">
+        {experiments.map(exp => <button key={exp.id} type="button"
+          className={'educator-pill ' + (exp.id === experiment.id ? 'active' : '')}
+          onClick={() => { setShowAnswer(false); onSelectExperiment(exp); }}>
+          {exp.title}
+        </button>)}
+      </div>
+      <button type="button" className="button" style={{marginLeft: 'auto'}} onClick={onExport}>Export summary</button>
     </div>
-  </div>;
+    <div className="understand-grid">
+      <div className="understand-col">
+        <h3>Teaching objective</h3>
+        <p>{experiment.objective}</p>
+        <p className="muted" style={{marginTop: 6}}>{experiment.phenomena}</p>
+      </div>
+      <div className="understand-col">
+        <h3>Instructor notes</h3>
+        <ul>{experiment.instructorNotes.map((note, i) => <li key={i}>{note}</li>)}</ul>
+      </div>
+      <div className="understand-col">
+        <h3>Class discussion prompt</h3>
+        <p>{experiment.question}</p>
+        <button type="button" className="button" style={{marginTop: 8}} onClick={() => setShowAnswer(v => !v)}>
+          {showAnswer ? 'Hide answer' : 'Reveal answer to class'}
+        </button>
+        {showAnswer && <p className="lesson-answer">{experiment.answer}</p>}
+      </div>
+    </div>
+  </section>;
 }
