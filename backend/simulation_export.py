@@ -109,8 +109,8 @@ class RecordedSimulation(Simulation):
         return (snapshot(self, stats, masses, xyz, LIVE_PROJECTION_RADIUS, 0, MAP_BINS),
                 checkpoint(stats, masses, xyz, velocities))
 
-    def frame(self, steps, include_boxes):
-        metrics, particles, boxes = super().frame(steps, include_boxes)
+    def frame(self, steps, include_boxes, octree_depth=3):
+        metrics, particles, boxes = super().frame(steps, include_boxes, octree_depth)
         if metrics["time"] >= self.last_sample_time + self.sample_interval:
             self.samples.append(self.capture())
             self.last_sample_time = metrics["time"]
