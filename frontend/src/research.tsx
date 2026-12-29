@@ -12,8 +12,10 @@ type Benchmark = {
     inference_ms:number; fit_ms?:number; group_bootstrap_95:[number,number]}>;
 };
 type Answer = {
-  method:string; evidence:Evidence[]; unsupported:string|null; verified_facts:Record<string,unknown>|null;
+  method:string; answer?:string|null; evidence:Evidence[]; unsupported:string|null;
+  verified_facts:Record<string,unknown>|null; simulation_model?:string|null;
 };
+type SurrogateModel = {available:boolean; summary:string|null; report:Record<string,unknown>|null};
 
 function Source({item}:{item:Evidence}) {
   return <article className="source-entry">
@@ -36,6 +38,7 @@ function Source({item}:{item:Evidence}) {
 export function Research({recordId}:{recordId:string}) {
   const [catalogue,setCatalogue]=useState<Evidence[]>([]);
   const [report,setReport]=useState<Benchmark|null>(null);
+  const [surrogate,setSurrogate]=useState<SurrogateModel|null>(null);
   const [question,setQuestion]=useState('');
   const [record,setRecord]=useState(recordId);
   const [answer,setAnswer]=useState<Answer|null>(null);
@@ -47,6 +50,8 @@ export function Research({recordId}:{recordId:string}) {
       .catch(e=>{if(!controller.signal.aborted)setError(e.message);});
     void request('/api/research/benchmark',{signal:controller.signal}).then(r=>r.json()).then(setReport)
       .catch(e=>{if(!controller.signal.aborted)setError(e.message);});
+    void request('/api/research/model',{signal:controller.signal}).then(r=>r.json()).then(setSurrogate)
+      .catch(()=>{});
     return ()=>controller.abort();
   },[]);
   async function ask(event:FormEvent<HTMLFormElement>) {
@@ -71,7 +76,10 @@ export function Research({recordId}:{recordId:string}) {
           {error&&<p role="alert" className="matcher-error">{error}</p>}
         </form>
         {answer&&<div className="workspace-form">
-          <p className="muted">{answer.method}</p>
+          <p className="muted">Method: {answer.method}</p>
+          {answer.answer&&<div className="lesson-answer" style={{whiteSpace:'pre-wrap'}}>{answer.answer}</div>}
+          {answer.simulation_model&&<details><summary>Surrogate model summary (learn.py)</summary>
+            <pre className="validation-report">{answer.simulation_model}</pre></details>}
           {answer.unsupported&&<p>{answer.unsupported}</p>}
           {answer.verified_facts&&<details open><summary>Recorded calculation results</summary>
             <pre className="validation-report">{JSON.stringify(answer.verified_facts,null,2)}</pre></details>}
@@ -91,6 +99,12 @@ export function Research({recordId}:{recordId:string}) {
           </table></div>
           <p className="muted">*95% bootstrap intervals resampling {report.test_seeds} held-out seed groups. {report.scope}. Batch timing comes from one CPU run.</p>
         </div>}
+        <div className="workspace-form" style={{borderTop:'1px solid var(--edge)'}}>
+          <h3>Simulation surrogate model (learn.py)</h3>
+          {surrogate?.available
+            ? <pre className="validation-report">{surrogate.summary}</pre>
+            : <p className="muted">No trained surrogate report found yet. Run <code>python -m backend.learn --runs 100</code> locally to train ExtraTreesRegressor and populate this summary.</p>}
+        </div>
       </section>
     </div>
     <section className="panel">

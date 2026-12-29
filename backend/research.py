@@ -124,6 +124,52 @@ def select_evidence(question, sources):
     return selected
 
 
+def summarize(report):
+    lines = ["Head-on, equal-mass collision at 2000 Myr. Estimates from our simulation model:"]
+    for row in report["examples"]:
+        e = row["estimate"]
+        lines.append(
+            f"At sigma/m = {row['params']['sigma']}: halo separation {e['separation_kpc']:.0f} kpc, "
+            f"central density {10**e['log10_central_density']:.2e} Msun/kpc^3.")
+    error = report["learning_curve"][-1]["mean_abs_error"]
+    lines.append(
+        f"Typical test error: separation {error['separation_kpc']:.0f} kpc, "
+        f"central density a factor of {10**error['log10_central_density']:.1f}.")
+    return "\n".join(lines)
+
+
+def write_answer(question, sources, facts):
+    system = (
+        "You are the research assistant of a dark matter simulation app. "
+        "For basic concepts, answer from your general physics knowledge and start that part "
+        "with 'General knowledge:'. "
+        "If the simulation_model or record results are relevant, add a part starting with "
+        "'Our simulations:' using only those numbers. Leave that part out otherwise. "
+        "Cite a source ID in [brackets] only when that source supports the sentence. "
+        "Never invent numbers or simulation results. If you are unsure, say so. "
+        "Our simulations use two colliding Plummer halos, so they cannot show how SIDM "
+        "turns a cuspy halo into a cored one. Use plain text, no LaTeX. Be brief.")
+    user = json.dumps({"question": question, "results": facts,
+                       "sources": [{"id": s["id"], "summary": s["summary"]} for s in sources]})
+    payload = {"model": "qwen2.5:7b", "stream": False, "options": {"temperature": 0},
+               "messages": [{"role": "system", "content": system},
+                            {"role": "user", "content": user}]}
+    port = int(os.environ.get("DMLAB_OLLAMA_PORT", "11434"))
+    request = Request(f"http://127.0.0.1:{port}/api/chat", data=json.dumps(payload).encode(),
+                      headers={"Content-Type": "application/json"})
+    with urlopen(request, timeout=15) as response:
+        return json.load(response)["message"]["content"]
+
+
+@router.get("/model")
+def learned_model():
+    path = ROOT / "data" / "learned" / "report.json"
+    if not path.is_file():
+        return {"available": False, "summary": None, "report": None}
+    report = json.loads(path.read_text(encoding="utf-8"))
+    return {"available": True, "summary": summarize(report), "report": report}
+
+
 @router.post("/ask")
 def ask(question: Question):
     entry = read_run(question.record_id) if question.record_id else None
@@ -137,8 +183,24 @@ def ask(question: Question):
             mode="Qwen evidence selection"
         except (OSError, ValueError, KeyError, IndexError, TypeError, URLError):
             pass
-    return {"method":mode,"evidence":sources,"verified_facts":record_facts(entry),
-            "unsupported":None if sources else "No indexed evidence was found for this question. Add a verified source before drawing a conclusion."}
+    facts = record_facts(entry)
+    path = ROOT / "data" / "learned" / "report.json"
+    learned = summarize(json.loads(path.read_text(encoding="utf-8"))) if path.is_file() else None
+    answer = None
+    try:
+        answer = write_answer(question.text, sources,
+                              {"record": facts, "simulation_model": learned})
+        mode = "Qwen local assistant"
+    except (OSError, ValueError, KeyError, URLError):
+        pass
+    return {
+        "method": mode,
+        "answer": answer,
+        "evidence": sources,
+        "verified_facts": facts,
+        "simulation_model": learned,
+        "unsupported": None if sources or answer else "No indexed evidence was found for this question. Add a verified source before drawing a conclusion.",
+    }
 
 
 class Proposal(BaseModel):
