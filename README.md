@@ -13,6 +13,20 @@ python -m pip install -r backend/requirements.txt
 ./run.sh
 ```
 
+## Run on Windows (PowerShell)
+
+Install Python 3.10 or newer. You can compile the C17 engine using `ziglang` (installed via pip) or any Windows C17 compiler (MSVC/MinGW/Clang).
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt ziglang
+$cFiles = (Get-ChildItem core\*.c | ForEach-Object { $_.FullName })
+.\.venv\Scripts\python.exe -m ziglang cc -std=c17 -O3 -Wall -Wextra -Werror -shared "-Wl,--export-all-symbols" $cFiles -lm -o build\libdm.dll
+.\.venv\Scripts\python.exe -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+```
+
+Then open **http://127.0.0.1:8000** in your browser.
+
 After startup, open the browser address shown on the terminal line beginning with **Uvicorn running on**. The launcher picks an available port. Set `DMLAB_PORT` before running the script if you need a specific port. On macOS, the Xcode Command Line Tools supply the compiler.
 
 ### Explore a collision

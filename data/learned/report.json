@@ -1,0 +1,79 @@
+{
+  "source": "estimates learned from idealized simulations, not measurements of real clusters",
+  "snapshot_myr": 2000,
+  "training_runs": 16,
+  "test_runs": 24,
+  "learning_curve": [
+    {
+      "training_runs": 10,
+      "mean_abs_error": {
+        "log10_central_density": 0.3584,
+        "log10_scatter": 0.3849,
+        "separation_kpc": 290.8793,
+        "log10_projected_mass": 0.1334
+      }
+    },
+    {
+      "training_runs": 16,
+      "mean_abs_error": {
+        "log10_central_density": 0.2562,
+        "log10_scatter": 0.2511,
+        "separation_kpc": 222.9536,
+        "log10_projected_mass": 0.089
+      }
+    }
+  ],
+  "guess_the_average_error": {
+    "log10_central_density": 0.4214,
+    "log10_scatter": 0.8643,
+    "separation_kpc": 351.1402,
+    "log10_projected_mass": 0.1457
+  },
+  "examples": [
+    {
+      "params": {
+        "halo_mass": 1,
+        "impact": 0,
+        "ratio": 1,
+        "speed": 1000,
+        "sigma": 0
+      },
+      "estimate": {
+        "log10_central_density": 5.801,
+        "log10_scatter": 0.0,
+        "separation_kpc": 1099.426,
+        "log10_projected_mass": 14.767
+      }
+    },
+    {
+      "params": {
+        "halo_mass": 1,
+        "impact": 0,
+        "ratio": 1,
+        "speed": 1000,
+        "sigma": 1
+      },
+      "estimate": {
+        "log10_central_density": 5.961,
+        "log10_scatter": 1.85,
+        "separation_kpc": 950.245,
+        "log10_projected_mass": 14.817
+      }
+    },
+    {
+      "params": {
+        "halo_mass": 1,
+        "impact": 0,
+        "ratio": 1,
+        "speed": 1000,
+        "sigma": 5
+      },
+      "estimate": {
+        "log10_central_density": 6.488,
+        "log10_scatter": 3.303,
+        "separation_kpc": 349.663,
+        "log10_projected_mass": 15.021
+      }
+    }
+  ]
+}
