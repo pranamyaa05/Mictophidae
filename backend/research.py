@@ -170,6 +170,20 @@ def learned_model():
     return {"available": True, "summary": summarize(report), "report": report}
 
 
+def compose_answer(sources, facts, learned):
+    parts = []
+    if sources:
+        lines = [f"- {s['summary']} [{s['id']}]" for s in sources]
+        parts.append("From indexed research sources:\n" + "\n".join(lines))
+    if facts:
+        parts.append("Recorded run facts: " + json.dumps(facts))
+    if learned:
+        parts.append("Our simulations:\n" + learned)
+    if not parts:
+        return None
+    return "\n\n".join(parts)
+
+
 @router.post("/ask")
 def ask(question: Question):
     entry = read_run(question.record_id) if question.record_id else None
@@ -192,7 +206,9 @@ def ask(question: Question):
                               {"record": facts, "simulation_model": learned})
         mode = "Qwen local assistant"
     except (OSError, ValueError, KeyError, URLError):
-        pass
+        answer = compose_answer(sources, facts, learned)
+        if answer:
+            mode = "Grounded summary (Ollama offline)"
     return {
         "method": mode,
         "answer": answer,

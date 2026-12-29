@@ -219,14 +219,6 @@ def calculate_profile(profile: int = Query(1, ge=0, le=4), radius: float = Query
     return {"density": values[0], "mass": values[1]}
 
 
-@app.get("/api/validation")
-def validation():
-    report = ROOT / "build" / "validation.txt"
-    if not report.is_file():
-        raise HTTPException(404, "Run ./build.sh to generate the local validation results.")
-    return {"report": report.read_text()}
-
-
 def comparison_model():
     try:
         return load_artifact()

@@ -2,7 +2,6 @@ import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Scene, type CameraPreset, type TrailPoint} from './scene';
 import {HeatMap, Trend, type ColorMap} from './plots';
-import {Benchmark} from './benchmark';
 import {LensingComparison} from './lensing';
 import {Research} from './research';
 import {ComparisonLab} from './comparison';
@@ -17,7 +16,6 @@ const nav = [
   ['algorithms','Algorithms'],
   ['projection','Public data'],
   ['calculator','Calculator'],
-  ['validation','Validation'],
   ['research','Research'],
 ] as const;
 type Tab = typeof nav[number][0];
@@ -410,7 +408,6 @@ function App() {
         <LensingComparison onRecord={setResearchRecord}/>
       </>}
       {tab==='calculator'&&<Calculator/>}
-      {tab==='validation'&&<Validation/>}
       {tab==='research'&&<><Heading section="RESEARCH" title="Research evidence" text="Trace model comparisons back to measured results and original research."/><Research recordId={researchRecord}/></>}
     </main>}
   </div>;
@@ -507,15 +504,4 @@ function Calculator() {
       </div></section>
     </div></>;
 }
-function Validation() {
-  const [report,setReport]=useState('');
-  const [error,setError]=useState('');
-  useEffect(()=>{void request('/api/validation').then(r=>r.json()).then(data=>setReport(data.report)).catch(e=>setError(e.message));},[]);
-  return <><Heading section="VALIDATION" title="Numerical validation" text="Measured results from the most recent local C test build."/><section className="panel">
-    <div className="panel-heading"><h2>C17 test suite</h2></div>
-    <div className="workspace-form">{report&&<Benchmark report={report}/>}<pre className="validation-report">{error||report||'Loading local results…'}</pre>
-    <p className="muted">Force error is RMS acceleration error relative to direct gravity. Timing is specific to this build and machine. The isolated stability check covers one seed and 600 Myr.</p></div>
-  </section></>;
-}
-
 createRoot(document.getElementById('root')!).render(<App/>);
