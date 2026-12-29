@@ -1,0 +1,8 @@
+SIDM probability: expected 0.09490, sampled 0.09920 (20000 trials)
+1000 particles: force error 0.1966% | tree 0.064 ms + force 1.126 ms | direct 1.699 ms
+3200 particles: force error 0.2119% | tree 0.193 ms + force 8.009 ms | direct 16.330 ms
+10000 particles: force error 0.1907% | tree 0.614 ms + force 56.078 ms | direct 143.186 ms
+Isolated halo, 600 Myr: energy drift +0.000088%, fraction within scale radius 0.350 → 0.348
+Step convergence: 8 Myr RMS 0.470 kpc, 4 Myr RMS 0.108 kpc vs 1 Myr
+Adaptive CDM: 64 heap builds, 192.0 Myr elapsed, energy drift +0.000151%
+All C checks passed.

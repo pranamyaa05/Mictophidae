@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+frontend/node_modules/
+build/*.dll
+build/*.exe
+build/*.dylib
+build/*.so
+build/dm_tests
+*.sqlite3
+.DS_Store
