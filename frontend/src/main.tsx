@@ -1,11 +1,11 @@
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Scene, type CameraPreset} from './scene';
+import {Scene, type CameraPreset, type TrailPoint} from './scene';
 import {HeatMap, Trend} from './plots';
 import {Benchmark} from './benchmark';
 import {LensingComparison} from './lensing';
 import {Research} from './research';
-import {defaults, fmt, getFrame, request, type Config, type Frame, type MapData, type Stats} from './model';
+import {defaults, fmt, getFrame, request, type Config, type Frame, type MapData, type ParticleInfo, type Stats} from './model';
 import './style.css';
 
 const nav = [
@@ -49,6 +49,15 @@ function App() {
   const [octreeDepth,setOctreeDepth]=useState(3);
   const [cameraReset,setCameraReset]=useState(0);
   const [cameraCmd,setCameraCmd]=useState<{id:number;preset:CameraPreset|'fit'}|undefined>(undefined);
+  const [selectedId,setSelectedId]=useState<number|null>(null);
+  const [particleInfo,setParticleInfo]=useState<ParticleInfo|null>(null);
+  const [followSelected,setFollowSelected]=useState(false);
+  const [showTrails,setShowTrails]=useState(false);
+  const [trailLength,setTrailLength]=useState(20);
+  const [snapshots,setSnapshots]=useState<Frame[]>([]);
+  const [replayIndex,setReplayIndex]=useState<number|null>(null);
+  const trailsRef=useRef<Map<number,TrailPoint[]>>(new Map());
+  const [trailsVersion,setTrailsVersion]=useState(0);
   const [advanced,setAdvanced]=useState(false);
   const [details,setDetails]=useState(false);
   const [groups,setGroups]=useState<{count:number;mass:number;center:number[]}[]|null>(null);
@@ -68,7 +77,10 @@ function App() {
       created=(await reply.json()).id;
       const initial=await getFrame(created,0,showBoxes);
       setId(created); setActive(config); setActivePreset(label); setFrame(initial);
-      setHistory([initial.stats]); setDownloaded(''); setGroups(null); setShow([true,true]);
+      setHistory([initial.stats]); setSnapshots([initial]); setReplayIndex(null);
+      setSelectedId(null); setParticleInfo(null); setFollowSelected(false);
+      trailsRef.current=new Map(); setTrailsVersion(v=>v+1);
+      setDownloaded(''); setGroups(null); setShow([true,true]);
       if(id) void fetch('/api/runs/'+id,{method:'DELETE'}).catch(()=>{});
     } catch(e) {
       if(created) void fetch('/api/runs/'+created,{method:'DELETE'}).catch(()=>{});
@@ -83,7 +95,13 @@ function App() {
     try {
       const next=await getFrame(id,steps,boxes,depth);
       setFrame(next);
-      if(steps) setHistory(current=>[...current.slice(-1499),next.stats]);
+      setReplayIndex(null);
+      if(steps) {
+        setHistory(current=>[...current.slice(-1499),next.stats]);
+        setSnapshots(current=>[...current.slice(-39),next]);
+        recordTrails(next,trailLength,selectedId);
+        if(selectedId!=null) void fetchParticle(id,selectedId);
+      }
     } catch(e) {setError((e as Error).message);setLive(false);}
     finally {pending.current=false;setBusy(false);}
   }
@@ -108,6 +126,37 @@ function App() {
     finally {pending.current=false;setBusy(false);}
   }
 
+  function recordTrails(next:Frame, maxLen:number, sid:number|null) {
+    const map=trailsRef.current;
+    const count=next.particles.length/4;
+    const stride=Math.max(1,Math.floor(count/48));
+    const ids=new Set<number>();
+    for(let i=0;i<count;i+=stride) ids.add(i);
+    if(sid!=null && sid<count) ids.add(sid);
+    ids.forEach(pid=>{
+      const o=pid*4;
+      const pt:TrailPoint={x:next.particles[o],y:next.particles[o+1],z:next.particles[o+2],halo:next.particles[o+3]};
+      const list=map.get(pid)??[];
+      list.push(pt);
+      if(list.length>maxLen) list.splice(0,list.length-maxLen);
+      map.set(pid,list);
+    });
+    setTrailsVersion(v=>v+1);
+  }
+  async function fetchParticle(runId:string, pid:number) {
+    try {
+      const info=await (await request('/api/runs/'+runId+'/particle/'+pid)).json();
+      setParticleInfo(info);
+    } catch { setParticleInfo(null); }
+  }
+  function handleSelectParticle(pid:number|null) {
+    setSelectedId(pid);
+    if(pid==null) { setParticleInfo(null); setFollowSelected(false); return; }
+    if(id) void fetchParticle(id,pid);
+    if(frame) recordTrails(frame,trailLength,pid);
+  }
+  const displayFrame = replayIndex!==null && snapshots[replayIndex] ? snapshots[replayIndex] : frame;
+  const activeTrails = showTrails || selectedId!=null ? trailsRef.current : undefined;
   function toggleOctree() {
     const next=!showBoxes; setBoxes(next); if(!live&&!pending.current) void advance(0,next,octreeDepth);
   }
@@ -198,6 +247,9 @@ function App() {
               <button className={'button viewport-control'} onClick={toggleOctree} aria-label="Toggle octree boundaries" title="Octree boundaries" aria-pressed={showBoxes} disabled={active.solver==='direct'||(busy&&!live)}>Octree</button>
               {showBoxes&&active.solver==='tree'&&<select className="octree-depth" aria-label="Octree depth" value={octreeDepth} onChange={e=>changeOctreeDepth(Number(e.target.value))}>
                 <option value={1}>L1</option><option value={2}>L2</option><option value={3}>L3</option><option value={4}>L4</option></select>}
+              <button className="button viewport-control" onClick={()=>setShowTrails(t=>!t)} aria-pressed={showTrails} title="Toggle recorded particle trails">Trails</button>
+              {showTrails&&<select className="octree-depth" aria-label="Trail length" value={trailLength} onChange={e=>setTrailLength(Number(e.target.value))}>
+                <option value={8}>8</option><option value={20}>20</option><option value={40}>40</option></select>}
               {(['iso','front','top','side'] as CameraPreset[]).map(p=><button key={p} className="button viewport-control" onClick={()=>setCameraPreset(p)} title={p+' view'}>{p[0].toUpperCase()+p.slice(1)}</button>)}
               <button className="button viewport-control" onClick={()=>setCameraPreset('fit')} title="Fit simulation to view">Fit</button>
               <button className="button viewport-control" onClick={()=>setCameraReset(cameraReset+1)} aria-label="Reset camera" title="Reset camera">Reset</button>
@@ -205,14 +257,24 @@ function App() {
             </div>
           </div>
           <div ref={viewport} className="scene-wrap">
-            <Scene frame={frame} show={show} showBoxes={showBoxes} reset={cameraReset} cameraCommand={cameraCmd}/>
-            <div className="viewport-top"><span className="status-chip">{live?'RUNNING':frame?'PAUSED':error?'OFFLINE':'INITIALIZING'}</span><span>{active.solver==='tree'?'Barnes–Hut':'Direct gravity'} <span className="muted">/</span> {label}</span></div>
+            <Scene frame={displayFrame} show={show} showBoxes={showBoxes} reset={cameraReset} cameraCommand={cameraCmd}
+              selectedId={selectedId} onSelect={handleSelectParticle} followSelected={followSelected}
+              trails={trailsVersion>=0?activeTrails:undefined}/>
+            <div className="viewport-top"><span className="status-chip">{replayIndex!==null?'RECORDED':live?'RUNNING':frame?'PAUSED':error?'OFFLINE':'INITIALIZING'}</span><span>{active.solver==='tree'?'Barnes–Hut':'Direct gravity'} <span className="muted">/</span> {label}</span></div>
             <div className="view-legend">
               <button aria-pressed={show[0]} onClick={()=>setShow([!show[0],show[1]])} className="halo-a">Halo A</button>
               {active.preset!=='isolated'&&<button aria-pressed={show[1]} onClick={()=>setShow([show[0],!show[1]])} className="halo-b">Halo B</button>}
             </div>
-            <div className="view-guide">Drag to orbit · Scroll to zoom · Shift + drag to pan</div>
+            <div className="view-guide">Drag to orbit · Scroll to zoom · Click particle to inspect</div>
           </div>
+          {snapshots.length>1&&<div className="history-bar">
+            <span className="history-label">{replayIndex!==null?'Recorded snapshot':'Live'}</span>
+            <input type="range" min={0} max={snapshots.length-1} value={replayIndex??snapshots.length-1}
+              aria-label="Recorded snapshot timeline"
+              onChange={e=>{setLive(false);const i=Number(e.target.value);setReplayIndex(i===snapshots.length-1?null:i);}}/>
+            <span className="history-time">{fmt(displayFrame?.stats.time)} Myr</span>
+            {replayIndex!==null&&<button className="button viewport-control" onClick={()=>setReplayIndex(null)}>Latest</button>}
+          </div>}
           <div className="transport">
             <button className="button playback" disabled={!id} onClick={()=>setLive(!live)}>{live?'Pause':stats?.step?'Resume':'Play'}</button>
             <button className="button transport-control" title="Advance one step" aria-label="Advance one step" disabled={!id||live||busy} onClick={()=>void advance(1)}>Single step</button>
@@ -234,6 +296,23 @@ function App() {
               <div><dt>Scattering events</dt><dd>{fmt(stats?.scatter)}</dd></div></dl>
             {stats&&stats.max_particle_optical_depth>.1&&<p className="caution" title="A smaller time step reduces accumulated scattering probability.">High SIDM optical depth ({fmt(stats.max_particle_optical_depth,2)}). Reduce Δt.</p>}
           </section>
+          {particleInfo&&<section className="panel particle-inspector">
+            <div className="panel-heading"><h2>Particle #{particleInfo.id}</h2>
+              <button className="button viewport-control" style={{marginLeft:'auto'}} onClick={()=>handleSelectParticle(null)}>Clear</button></div>
+            <dl>
+              <div><dt>Origin halo</dt><dd>{particleInfo.halo_id===0?'Halo A':'Halo B'}</dd></div>
+              <div><dt>Mass</dt><dd>{particleInfo.mass_msun.toExponential(2)} M☉</dd></div>
+              <div><dt>Position (kpc)</dt><dd>{particleInfo.position_kpc.map(v=>fmt(v,1)).join(', ')}</dd></div>
+              <div><dt>Velocity (km/s)</dt><dd>{particleInfo.velocity_km_s.map(v=>fmt(v,0)).join(', ')}</dd></div>
+              <div><dt>Accel (kpc/Myr²)</dt><dd>{particleInfo.acceleration_kpc_myr2.map(v=>v.toExponential(1)).join(', ')}</dd></div>
+              <div><dt>Timestamp</dt><dd>{fmt(particleInfo.time_myr)} Myr</dd></div>
+            </dl>
+            <div className="inspector-actions">
+              <button className="button viewport-control" aria-pressed={followSelected} onClick={()=>setFollowSelected(f=>!f)}>
+                {followSelected?'Following':'Follow particle'}
+              </button>
+            </div>
+          </section>}
           <section className="panel structures">
             <div className="panel-heading"><h2>C data structures</h2></div>
             <dl><div><dt>Octree nodes</dt><dd>{fmt(stats?.nodes)}</dd></div>

@@ -122,6 +122,7 @@ int dm_advance(DmSim *sim, unsigned steps) {
 
 const double *dm_position(const DmSim *sim, unsigned axis) { return sim && axis < 3 ? sim->p.x[axis] : NULL; }
 const double *dm_velocity(const DmSim *sim, unsigned axis) { return sim && axis < 3 ? sim->p.v[axis] : NULL; }
+const double *dm_acceleration(const DmSim *sim, unsigned axis) { return sim && axis < 3 ? sim->p.a[axis] : NULL; }
 const double *dm_mass(const DmSim *sim) { return sim ? sim->p.mass : NULL; }
 const unsigned char *dm_halo(const DmSim *sim) { return sim ? sim->p.halo : NULL; }
 

@@ -35,6 +35,7 @@ int dm_advance(DmSim *sim, unsigned steps);
 DmStats dm_measure(DmSim *sim);
 const double *dm_position(const DmSim *sim, unsigned axis);
 const double *dm_velocity(const DmSim *sim, unsigned axis);
+const double *dm_acceleration(const DmSim *sim, unsigned axis);
 const double *dm_mass(const DmSim *sim);
 const unsigned char *dm_halo(const DmSim *sim);
 void dm_snapshot(const DmSim *sim, float *xyzh);

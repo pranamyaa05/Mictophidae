@@ -14,7 +14,7 @@ from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
-from .engine import ROOT, default, mass, measure, position, velocity, profile_mass, profile_density
+from .engine import ROOT, acceleration, default, mass, measure, position, velocity, profile_mass, profile_density
 from .simulation_export import RecordedSimulation
 from .public_data import router as public_data_router
 from .research import router as research_router
@@ -142,6 +142,30 @@ def get_groups(run_id: str):
     with lock:
         simulation, _ = session(run_id)
         return simulation.group_summary()
+
+
+@app.get("/api/runs/{run_id}/particle/{particle_id}")
+def get_particle(run_id: str, particle_id: int):
+    from ctypes import POINTER, c_ubyte, c_void_p
+    from .engine import bind
+    halo = bind("dm_halo", POINTER(c_ubyte), c_void_p)
+    with lock:
+        simulation, settings = session(run_id)
+        if particle_id < 0 or particle_id >= settings.count:
+            raise HTTPException(404, "Particle ID out of range.")
+        h = simulation.handle
+        stats = measure(h)
+        inv_kms = 1.0 / 0.001022712165
+        return {
+            "id": particle_id,
+            "halo_id": int(halo(h)[particle_id]),
+            "mass_msun": float(mass(h)[particle_id] * 1e12),
+            "position_kpc": [float(position(h, a)[particle_id]) for a in range(3)],
+            "velocity_km_s": [float(velocity(h, a)[particle_id] * inv_kms) for a in range(3)],
+            "acceleration_kpc_myr2": [float(acceleration(h, a)[particle_id]) for a in range(3)],
+            "time_myr": float(stats.time),
+            "step": int(stats.step),
+        }
 
 
 @app.get("/api/runs/{run_id}/simulation.json")

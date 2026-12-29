@@ -17,6 +17,11 @@ export type Stats = Record<'time' | 'separation' | 'energy' | 'kinetic' | 'poten
   'cells' | 'collisions' | 'candidates' | 'pairs' | 'groups' | 'largest' | 'depth' |
   'tree_ms' | 'force_ms' | 'last_dt' | 'heap_builds' | 'heap_peeks', number>;
 export type Frame = {stats: Stats; particles: Float32Array; boxes: Float32Array};
+export type ParticleInfo = {
+  id: number; halo_id: number; mass_msun: number;
+  position_kpc: number[]; velocity_km_s: number[]; acceleration_kpc_myr2: number[];
+  time_myr: number; step: number;
+};
 export type MapData = {
   values: number[]; bins: number; radius: number; step: number; unit: string;
   axis: number; time: number; settings: Config;
