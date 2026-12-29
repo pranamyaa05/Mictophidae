@@ -6,12 +6,14 @@ import {Benchmark} from './benchmark';
 import {LensingComparison} from './lensing';
 import {Research} from './research';
 import {ComparisonLab} from './comparison';
+import {LearningLab} from './learning';
 import {defaults, fmt, getFrame, request, type Config, type Frame, type MapData, type ParticleInfo, type Stats} from './model';
 import './style.css';
 
 const nav = [
   ['simulation','Simulation'],
   ['comparison','Comparison Lab'],
+  ['learning','Learning Lab'],
   ['projection','Public data'],
   ['calculator','Calculator'],
   ['validation','Validation'],
@@ -350,6 +352,10 @@ function App() {
       {tab==='comparison'&&<>
         <Heading section="COMPARISON LAB" title="CDM vs SIDM" text="Two independent C17 simulation engines with identical initial conditions and synchronized playback."/>
         <ComparisonLab/>
+      </>}
+      {tab==='learning'&&<>
+        <Heading section="LEARNING LAB" title="Guided experiments & Educator mode" text="Launch real C-engine presets, make predictions, and explore core halo collision physics."/>
+        <LearningLab onLaunch={(cfg, key)=>{setDraft(cfg); setPreset(key); setTab('simulation'); void initialize(cfg, key);}}/>
       </>}
       {tab==='projection'&&<>
         <Heading section="COMPARISON" title="Compare simulation with public data" text="Match your saved C simulation snapshots against a published lensing map."/>
