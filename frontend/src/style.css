@@ -384,4 +384,6 @@ td {font-family:var(--mono)}
 .algo-meta div {display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--edge);padding-bottom:4px}
 .algo-meta dt {color:var(--muter)}
 .algo-meta dd {font:11.5px var(--mono);color:#7dd3fc;text-align:right;overflow-wrap:anywhere}
+.starfield-canvas {position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0}
+.app-shell > header,.app-shell > main {position:relative;z-index:1}
 @media(max-width:860px) {.compare-grid {grid-template-columns:1fr}}

@@ -7,6 +7,7 @@ import {Research} from './research';
 import {ComparisonLab} from './comparison';
 import {EducatorDeck, GuidedLesson, UnderstandPhysics, experiments, findClosestApproach, type Experiment} from './learning';
 import {AlgorithmExplorer} from './algorithms';
+import {Starfield} from './starfield';
 import {defaults, fmt, getFrame, request, type Config, type Frame, type MapData, type ParticleInfo, type Stats} from './model';
 import './style.css';
 
@@ -198,7 +199,9 @@ function App() {
   };
   const selectTab = (next:Tab) => {setTab(next); if(next!=='simulation') setLive(false);};
   const label=active.sigma ? 'SIDM' : 'CDM';
+  const showStarfield = tab !== 'simulation' && tab !== 'comparison';
   return <div className="app-shell">
+    {showStarfield && <Starfield/>}
     <header className="topbar">
       <div className="brand"><strong>myctophidae</strong><small>GALAXY CLUSTER SIMULATOR</small></div>
       <nav aria-label="Workspaces">{nav.map(([key,title])=><button key={key} onClick={()=>selectTab(key)}
