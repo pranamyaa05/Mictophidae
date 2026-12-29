@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Scene} from './scene';
+import {Scene, type CameraPreset} from './scene';
 import {HeatMap, Trend} from './plots';
 import {Benchmark} from './benchmark';
 import {LensingComparison} from './lensing';
@@ -46,7 +46,9 @@ function App() {
   const [speed,setSpeed]=useState(4);
   const [show,setShow]=useState<[boolean,boolean]>([true,true]);
   const [showBoxes,setBoxes]=useState(false);
+  const [octreeDepth,setOctreeDepth]=useState(3);
   const [cameraReset,setCameraReset]=useState(0);
+  const [cameraCmd,setCameraCmd]=useState<{id:number;preset:CameraPreset|'fit'}|undefined>(undefined);
   const [advanced,setAdvanced]=useState(false);
   const [details,setDetails]=useState(false);
   const [groups,setGroups]=useState<{count:number;mass:number;center:number[]}[]|null>(null);
@@ -75,11 +77,11 @@ function App() {
   }
   useEffect(()=>{if(!initialized.current){initialized.current=true;void initialize(defaults,'head');}},[]);
 
-  async function advance(steps:number, boxes=showBoxes) {
+  async function advance(steps:number, boxes=showBoxes, depth=octreeDepth) {
     if(pending.current||!id) return;
     pending.current=true; setBusy(true);
     try {
-      const next=await getFrame(id,steps,boxes);
+      const next=await getFrame(id,steps,boxes,depth);
       setFrame(next);
       if(steps) setHistory(current=>[...current.slice(-1499),next.stats]);
     } catch(e) {setError((e as Error).message);setLive(false);}
@@ -89,7 +91,7 @@ function App() {
     if(!live||!id||busy) return;
     const interval=window.setTimeout(()=>{void advance(speed);},70);
     return ()=>clearTimeout(interval);
-  },[live,id,busy,speed,showBoxes]);
+  },[live,id,busy,speed,showBoxes,octreeDepth]);
 
   async function downloadSimulation() {
     if(pending.current||live||!id||!stats?.step) return;
@@ -107,8 +109,12 @@ function App() {
   }
 
   function toggleOctree() {
-    const next=!showBoxes; setBoxes(next); if(!live&&!pending.current) void advance(0,next);
+    const next=!showBoxes; setBoxes(next); if(!live&&!pending.current) void advance(0,next,octreeDepth);
   }
+  function changeOctreeDepth(next:number) {
+    setOctreeDepth(next); if(showBoxes&&!live&&!pending.current) void advance(0,true,next);
+  }
+  const setCameraPreset = (preset:CameraPreset|'fit') => setCameraCmd(c=>({id:(c?.id??0)+1,preset}));
   async function loadGroups() {
     try {setToolError('');setGroups(await (await request('/api/runs/'+id+'/groups')).json());}
     catch(e) {setToolError((e as Error).message);}
@@ -189,13 +195,17 @@ function App() {
           <div className="panel-heading view-heading"><h2>Particle viewport</h2>
             <span className="viewport-tag">3D</span>
             <div className="view-actions">
-              <button className={'button viewport-control'} onClick={toggleOctree} aria-label="Toggle octree boundaries" title="Octree boundaries" aria-pressed={showBoxes} disabled={active.solver==='direct'||(busy&&!live)}>Octree boundaries</button>
-              <button className="button viewport-control" onClick={()=>setCameraReset(cameraReset+1)} aria-label="Reset camera" title="Reset camera">Reset camera</button>
-              <button className="button viewport-control" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void viewport.current?.requestFullscreen()?.catch(()=>{});}} aria-label="Toggle fullscreen" title="Fullscreen">Fullscreen</button>
+              <button className={'button viewport-control'} onClick={toggleOctree} aria-label="Toggle octree boundaries" title="Octree boundaries" aria-pressed={showBoxes} disabled={active.solver==='direct'||(busy&&!live)}>Octree</button>
+              {showBoxes&&active.solver==='tree'&&<select className="octree-depth" aria-label="Octree depth" value={octreeDepth} onChange={e=>changeOctreeDepth(Number(e.target.value))}>
+                <option value={1}>L1</option><option value={2}>L2</option><option value={3}>L3</option><option value={4}>L4</option></select>}
+              {(['iso','front','top','side'] as CameraPreset[]).map(p=><button key={p} className="button viewport-control" onClick={()=>setCameraPreset(p)} title={p+' view'}>{p[0].toUpperCase()+p.slice(1)}</button>)}
+              <button className="button viewport-control" onClick={()=>setCameraPreset('fit')} title="Fit simulation to view">Fit</button>
+              <button className="button viewport-control" onClick={()=>setCameraReset(cameraReset+1)} aria-label="Reset camera" title="Reset camera">Reset</button>
+              <button className="button viewport-control" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void viewport.current?.requestFullscreen()?.catch(()=>{});}} aria-label="Toggle fullscreen" title="Fullscreen">Full</button>
             </div>
           </div>
           <div ref={viewport} className="scene-wrap">
-            <Scene frame={frame} show={show} showBoxes={showBoxes} reset={cameraReset}/>
+            <Scene frame={frame} show={show} showBoxes={showBoxes} reset={cameraReset} cameraCommand={cameraCmd}/>
             <div className="viewport-top"><span className="status-chip">{live?'RUNNING':frame?'PAUSED':error?'OFFLINE':'INITIALIZING'}</span><span>{active.solver==='tree'?'Barnes–Hut':'Direct gravity'} <span className="muted">/</span> {label}</span></div>
             <div className="view-legend">
               <button aria-pressed={show[0]} onClick={()=>setShow([!show[0],show[1]])} className="halo-a">Halo A</button>

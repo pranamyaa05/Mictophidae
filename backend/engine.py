@@ -74,19 +74,20 @@ class Simulation:
             raise ValueError("The C engine rejected the configuration or could not allocate it.")
         self.config = config
         self.coords = (c_float * (4 * config.count))()
-        self.cells = (c_float * (4 * 585))()
+        self.cells = (c_float * (4 * 4681))()
 
     def close(self):
         if self.handle:
             release(self.handle)
             self.handle = None
 
-    def frame(self, steps, include_boxes):
+    def frame(self, steps, include_boxes, octree_depth=3):
         if steps and not advance(self.handle, steps):
             raise RuntimeError("The C engine could not advance.")
         stats = measure(self.handle)
         snapshot(self.handle, self.coords)
-        nboxes = boxes(self.handle, 3, self.cells, 585) if include_boxes else 0
+        depth = max(1, min(4, octree_depth))
+        nboxes = boxes(self.handle, depth, self.cells, 4681) if include_boxes else 0
         metrics = {name: getattr(stats, name) for name, _ in Stats._fields_}
         return metrics, string_at(self.coords, len(self.coords) * 4), string_at(self.cells, 16 * nboxes)
 

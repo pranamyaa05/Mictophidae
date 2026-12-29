@@ -92,7 +92,7 @@ def new_run(settings: Settings):
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     with lock:
-        if len(sessions) >= 8:
+        if len(sessions) >= 12:
             _, (old, _) = sessions.popitem(last=False)
             old.close()
         run_id = uuid.uuid4().hex
@@ -110,11 +110,12 @@ def remove_run(run_id: str):
 
 
 @app.post("/api/runs/{run_id}/frame")
-def get_frame(run_id: str, steps: int = Query(0, ge=0, le=12), show_boxes: bool = False):
+def get_frame(run_id: str, steps: int = Query(0, ge=0, le=12), show_boxes: bool = False,
+              octree_depth: int = Query(3, ge=1, le=4)):
     with lock:
         simulation, settings = session(run_id)
         try:
-            metrics, particles, box_data = simulation.frame(steps, show_boxes)
+            metrics, particles, box_data = simulation.frame(steps, show_boxes, octree_depth)
         except RuntimeError as exc:
             simulation.close()
             del sessions[run_id]

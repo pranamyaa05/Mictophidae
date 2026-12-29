@@ -35,8 +35,8 @@ export async function request(url: string, options?: RequestInit) {
   }
   return response;
 }
-export async function getFrame(id: string, steps: number, boxes: boolean): Promise<Frame> {
-  const response = await request('/api/runs/' + id + '/frame?steps=' + steps + '&show_boxes=' + boxes, {method:'POST'});
+export async function getFrame(id: string, steps: number, boxes: boolean, octreeDepth = 3): Promise<Frame> {
+  const response = await request('/api/runs/' + id + '/frame?steps=' + steps + '&show_boxes=' + boxes + '&octree_depth=' + octreeDepth, {method:'POST'});
   const buffer = await response.arrayBuffer();
   const length = new DataView(buffer).getUint32(0, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length)));
