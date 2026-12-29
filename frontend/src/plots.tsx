@@ -61,16 +61,25 @@ export function Trend({history, field, label, unit, color, scale = 1}: {
   </section>;
 }
 
-const colors = [[9,18,30],[21,56,87],[34,124,145],[127,201,185],[245,233,170]];
+export type ColorMap = 'cyan' | 'viridis' | 'magma' | 'inferno';
+const colorMaps: Record<ColorMap, number[][]> = {
+  cyan: [[9,18,30],[21,56,87],[34,124,145],[127,201,185],[245,233,170]],
+  viridis: [[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]],
+  magma: [[0,0,4],[81,18,124],[183,55,121],[252,137,97],[252,253,191]],
+  inferno: [[0,0,4],[87,16,110],[188,55,84],[249,142,9],[252,255,164]],
+};
 const residualColors = [[79,154,243],[34,61,108],[17,27,37],[116,71,50],[255,209,149]];
-export function HeatMap({data, maxValue, residual=false}: {data:Pick<MapData,'values'|'bins'|'radius'|'time'> | null; maxValue?:number; residual?:boolean}) {
+export function HeatMap({data, maxValue, residual=false, colorMap='cyan', showSlice=false}: {
+  data:Pick<MapData,'values'|'bins'|'radius'|'time'> | null;
+  maxValue?:number; residual?:boolean; colorMap?:ColorMap; showSlice?:boolean;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!data) return;
     const n=data.bins, ctx=canvas.current!.getContext('2d')!;
     const pixels=ctx.createImageData(n,n);
     const max=maxValue ?? data.values.reduce((a,b)=>Math.max(a,Math.abs(b)),0);
-    const palette = residual ? residualColors : colors;
+    const palette = residual ? residualColors : colorMaps[colorMap];
     for(let row=0;row<n;row++) for(let col=0;col<n;col++) {
       const idx=4*(row*n+col);
       const value=data.values[(n-1-row)*n+col];
@@ -80,8 +89,22 @@ export function HeatMap({data, maxValue, residual=false}: {data:Pick<MapData,'va
       pixels.data[idx+3]=255;
     }
     ctx.putImageData(pixels,0,0);
-  },[data,maxValue,residual]);
+  },[data,maxValue,residual,colorMap]);
   if (!data) return <div className="heat-empty">Generate a projection from the active simulation.</div>;
+  const stops = (residual ? residualColors : colorMaps[colorMap]).map(c=>`rgb(${c.join(',')})`).join(',');
+  const midRow = Math.floor(data.bins / 2);
+  const slice = showSlice ? data.values.slice(midRow * data.bins, (midRow + 1) * data.bins) : [];
+  const sliceMax = slice.length ? Math.max(1e-12, ...slice.map(Math.abs)) : 1;
   return <div className="heat-view"><canvas ref={canvas} width={data.bins} height={data.bins} role="img" aria-label="Projected mass density"/>
-    <div className="heat-meta"><span>−{fmt(data.radius)} to +{fmt(data.radius)} kpc</span><span>{fmt(data.time)} Myr · {residual ? 'linear ΔΣ' : 'log(1 + Σ)'}</span></div><div className={'heat-scale '+(residual?'residual':'')}/></div>;
+    <div className="heat-meta"><span>−{fmt(data.radius)} to +{fmt(data.radius)} kpc</span><span>{fmt(data.time)} Myr · {residual ? 'linear ΔΣ' : 'log(1 + Σ)'}</span></div>
+    <div className={'heat-scale '+(residual?'residual':'')} style={{background:`linear-gradient(90deg,${stops})`}}/>
+    {showSlice && slice.length > 0 && <svg className="slice-chart" viewBox="0 0 320 68" aria-label="Central density cross-section">
+      <line x1={6} x2={314} y1={56} y2={56} stroke="rgba(148,179,214,.2)"/>
+      <polyline fill="none" stroke="#38bdf8" strokeWidth="1.6"
+        points={slice.map((v,i)=>`${6 + i/(slice.length-1)*308},${56 - (residual ? (v/sliceMax*22 + 22) : Math.log1p(Math.max(0,v))/Math.log1p(sliceMax)*46)}`).join(' ')}/>
+      <text x={6} y={66} fill="#8ea4bb" fontSize="8" fontFamily="var(--mono)">−{fmt(data.radius)} kpc</text>
+      <text x={160} y={66} textAnchor="middle" fill="#8ea4bb" fontSize="8" fontFamily="var(--mono)">Central cross-section</text>
+      <text x={314} y={66} textAnchor="end" fill="#8ea4bb" fontSize="8" fontFamily="var(--mono)">+{fmt(data.radius)} kpc</text>
+    </svg>}
+  </div>;
 }

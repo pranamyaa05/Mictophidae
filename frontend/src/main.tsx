@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Scene, type CameraPreset, type TrailPoint} from './scene';
-import {HeatMap, Trend} from './plots';
+import {HeatMap, Trend, type ColorMap} from './plots';
 import {Benchmark} from './benchmark';
 import {LensingComparison} from './lensing';
 import {Research} from './research';
@@ -368,6 +368,8 @@ function Heading({section,title,text}:{section:string;title:string;text:string})
 function Projection({id,reference,setReference}:{id:string;reference:MapData|null;setReference:(frame:MapData|null)=>void}) {
   const [axis,setAxis]=useState(reference?.axis??2);
   const [radius,setRadius]=useState(reference?.radius??4500);
+  const [colorMap,setColorMap]=useState<ColorMap>('cyan');
+  const [showSlice,setShowSlice]=useState(true);
   const [data,setData]=useState<MapData|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -392,6 +394,9 @@ function Projection({id,reference,setReference}:{id:string;reference:MapData|nul
       <section className="panel"><div className="panel-heading"><h2>Projection settings</h2></div>
       <form className="workspace-form" onSubmit={update}><label className="field"><span>Integrate along</span><select value={axis} onChange={e=>setAxis(Number(e.target.value))}><option value="2">z axis (x–y plane)</option><option value="1">y axis (z–x plane)</option><option value="0">x axis (y–z plane)</option></select></label>
       <label className="field"><span>Half-width (kpc)</span><input type="number" min="1" max="1000000" required value={radius} onChange={e=>setRadius(Number(e.target.value))}/></label>
+      <label className="field"><span>Color map</span><select value={colorMap} onChange={e=>setColorMap(e.target.value as ColorMap)}>
+        <option value="cyan">Cyan</option><option value="viridis">Viridis</option><option value="magma">Magma</option><option value="inferno">Inferno</option></select></label>
+      <label className="matcher-confirm"><input type="checkbox" checked={showSlice} onChange={e=>setShowSlice(e.target.checked)}/>Show 1D central cross-section</label>
       <button className="button primary" disabled={!id||busy}>Generate map</button>
       <button type="button" className="button" disabled={!data} onClick={()=>setReference(data)}>Pin as reference</button>
       {reference&&<><p className="muted">Pinned at {fmt(reference.time)} Myr · {describe(reference)}</p><button type="button" className="button" onClick={()=>setReference(null)}>Clear reference</button></>}
@@ -400,9 +405,9 @@ function Projection({id,reference,setReference}:{id:string;reference:MapData|nul
       {reference&&data&&reference!==data&&!aligned&&<p className="error">Match the pinned map’s time, axis and extent before computing residuals.</p>}
       <div className={reference?'projection-pair':''}>
         {reference&&<section className="panel"><div className="panel-heading"><h2>Pinned reference</h2></div>
-          <HeatMap data={reference} maxValue={max}/><p className="projection-caption">{describe(reference)}</p></section>}
+          <HeatMap data={reference} maxValue={max} colorMap={colorMap} showSlice={showSlice}/><p className="projection-caption">{describe(reference)}</p></section>}
         <section className="panel"><div className="panel-heading"><h2>Surface mass density (M☉/kpc²)</h2></div>
-          <HeatMap data={data} maxValue={max}/>{data&&<p className="projection-caption">{describe(data)}</p>}</section>
+          <HeatMap data={data} maxValue={max} colorMap={colorMap} showSlice={showSlice}/>{data&&<p className="projection-caption">{describe(data)}</p>}</section>
       </div>
       {residual&&<section className="panel"><div className="panel-heading"><h2>Residual (current − reference)</h2></div>
         <div className="residual-layout"><HeatMap data={residual} maxValue={residualMax} residual/>
