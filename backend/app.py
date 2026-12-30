@@ -277,4 +277,10 @@ def export_matcher_reference(run_id: str):
 
 DIST = ROOT / "frontend" / "dist"
 if DIST.is_dir():
+    @app.middleware("http")
+    async def no_cache_html(request, call_next):
+        response = await call_next(request)
+        if request.url.path in ("/", "/index.html"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
     app.mount("/", StaticFiles(directory=DIST, html=True), name="frontend")

@@ -85,6 +85,15 @@ function App() {
       created=(await reply.json()).id;
       const initial=await getFrame(created,0,showBoxes);
       setId(created); setActive(config); setActivePreset(label); setFrame(initial);
+      setActiveExp(current => {
+        if (config.sigma > 0 && !current.params.sigma) {
+          return experiments.find(e => e.id === (config.sigma >= 3 ? 'cross-section' : 'cdm-sidm')) ?? current;
+        }
+        if (config.sigma === 0 && current.params.sigma) {
+          return experiments.find(e => e.presetKey === label && !e.params.sigma) ?? experiments[0];
+        }
+        return current;
+      });
       setHistory([initial.stats]); setSnapshots([initial]); setReplayIndex(null);
       setSelectedId(null); setParticleInfo(null); setFollowSelected(false);
       trailsRef.current=new Map(); setTrailsVersion(v=>v+1);
@@ -373,7 +382,7 @@ function App() {
       </div>
       {mode==='educator'
         ? <EducatorDeck experiment={activeExp} onSelectExperiment={selectExperiment} onExport={exportLesson}/>
-        : <UnderstandPhysics experiment={activeExp} stats={stats} onSelectExperiment={selectExperiment}/>}
+        : <UnderstandPhysics experiment={activeExp} stats={stats} config={active} onSelectExperiment={selectExperiment}/>}
       {mode==='student'&&<AlgorithmExplorer stats={stats} config={active} title="DATA STRUCTURES USED"/>}
       {details&&mode==='student'&&<section className="panel deep-diagnostics"><div className="panel-heading"><h2>Engine diagnostics</h2></div>
         <div className="deep-grid">{([['Depth','depth'],['Aggregates accepted','accepted'],['Nodes opened','opened'],['Stack pushes','pushes'],['Stack pops','pops'],['Force evaluations','interactions'],['Hash collisions','collisions'],['Candidates examined','candidates'],['Tree build (ms)','tree_ms'],['Force walk (ms)','force_ms'],['Last Δt (Myr)','last_dt'],['Heap builds','heap_builds'],['Heap peeks','heap_peeks']] as [string,keyof Stats][]).map(([text,key])=>

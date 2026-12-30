@@ -24,8 +24,8 @@ export function GuidedLesson({
   const closest = config.preset === 'collision' ? findClosestApproach(history) : null;
   const sepMpc = stats ? fmt(stats.separation / 1000, 2) : '—';
   const modelText = config.sigma > 0
-    ? `SIDM recorded ${fmt(stats?.scatter)} scattering events in the dense core`
-    : 'CDM has zero self-interactions, so particles felt only gravity';
+    ? `Unlike CDM (gravity only), SIDM (σ/m = ${config.sigma} cm²/g) recorded ${fmt(stats?.scatter)} elastic scattering events exchanging momentum in the dense core`
+    : 'CDM has zero self-interactions, so particles pass through each other via gravity alone';
 
   return <section className="panel guided-lesson" aria-label="Guided collision lesson">
     <div className="guided-row">
@@ -48,9 +48,9 @@ export function GuidedLesson({
       </div>
     </div>
     {closest ? <p className="guided-outcome">
-      <strong>Result from your run:</strong>{' '}
-      The halos reached first closest approach at {fmt(closest.time)} Myr ({fmt(closest.separation / 1000, 2)} Mpc) and passed through each other instead of bouncing or sticking, now separated by {sepMpc} Mpc.{' '}
-      {guess === 'pass' ? 'Your prediction matched! ' : guess ? `You guessed “${guess}”, but ` : ''}
+      <strong>Result from your run ({config.sigma > 0 ? 'SIDM' : 'CDM'}):</strong>{' '}
+      The halos reached first closest approach at {fmt(closest.time)} Myr ({fmt(closest.separation / 1000, 2)} Mpc) and are now separated by {sepMpc} Mpc.{' '}
+      {guess === 'pass' ? 'Your prediction matched the overall halo crossing! ' : guess ? `You guessed “${guess}”, but ` : ''}
       {modelText}.
     </p> : guess && <p className="guided-hint muted">
       Prediction saved ({guess === 'pass' ? 'Pass through' : guess === 'bounce' ? 'Bounce' : 'Stick'}). Press Play and watch the distance between halos as they cross first closest approach.
@@ -153,20 +153,25 @@ export const experiments: Experiment[] = [
 ];
 
 export function UnderstandPhysics({
-  experiment, stats, onSelectExperiment,
+  experiment, stats, config, onSelectExperiment,
 }: {
   experiment: Experiment;
   stats?: Stats;
+  config: Config;
   onSelectExperiment: (exp: Experiment) => void;
 }) {
   const [revealed, setRevealed] = useState(false);
+  const isSidm = config.sigma > 0;
+  const display = isSidm && !experiment.params.sigma
+    ? experiments.find(e => e.id === (config.sigma >= 3 ? 'cross-section' : 'cdm-sidm')) ?? experiment
+    : experiment;
 
   return <section className="panel understand-panel">
     <div className="panel-heading">
       <h2>Understand the physics</h2>
-      <span className="understand-tag">{experiment.phenomena}</span>
+      <span className="understand-tag">{display.phenomena}</span>
       <select className="understand-select" aria-label="Choose guided experiment"
-        value={experiment.id}
+        value={display.id}
         onChange={e => {
           const found = experiments.find(x => x.id === e.target.value);
           if (found) { setRevealed(false); onSelectExperiment(found); }
@@ -177,23 +182,23 @@ export function UnderstandPhysics({
     <div className="understand-grid">
       <div className="understand-col">
         <h3>What is happening</h3>
-        <p>{experiment.summary}</p>
-        <p className="muted" style={{marginTop: 6}}>{experiment.objective}</p>
+        <p>{display.summary}</p>
+        <p className="muted" style={{marginTop: 6}}>{display.objective}</p>
       </div>
       <div className="understand-col">
         <h3>What to observe</h3>
-        <ul>{experiment.observe.map((item, i) => <li key={i}>{item}</li>)}</ul>
+        <ul>{display.observe.map((item, i) => <li key={i}>{item}</li>)}</ul>
         {stats && <p className="understand-live">
-          Live: {stats.step} steps · {stats.scatter} scatter events · {stats.groups} FoF groups
+          Live: {isSidm ? `SIDM (σ/m=${config.sigma})` : 'CDM'} · {stats.step} steps · {stats.scatter} scatter events · {stats.groups} FoF groups
         </p>}
       </div>
       <div className="understand-col">
         <h3>Predict before you run</h3>
-        <p>{experiment.question}</p>
+        <p>{display.question}</p>
         <button type="button" className="button" style={{marginTop: 8}} onClick={() => setRevealed(r => !r)}>
           {revealed ? 'Hide explanation' : 'Reveal explanation'}
         </button>
-        {revealed && <p className="lesson-answer">{experiment.answer}</p>}
+        {revealed && <p className="lesson-answer">{display.answer}</p>}
       </div>
     </div>
   </section>;
